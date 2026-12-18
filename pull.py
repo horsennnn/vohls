@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Pull the ESPN league and write data.json in the format the site reads.
+Usage: ESPN_S2=... SWID=... python3 pull.py [out_path] [old_data.json]
+Mirrors espn_pull.js exactly. Read-only: only GET requests."""
+import json, os, sys, time, re, datetime, concurrent.futures as cf
+from zoneinfo import ZoneInfo
+import urllib.request
+
+LID, SEASON, ME = 214711890, 2027, 1
+TZ = ZoneInfo('America/Denver')
+BASE = f'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/{SEASON}/segments/0/leagues/{LID}'
+S2, SWID = os.environ['ESPN_S2'], os.environ['SWID']
+CK = f'espn_s2={S2}; SWID={SWID}'
+
+
+def j(url, headers=None, auth=False, tries=3):
+    h = {'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json'}
+    if headers: h.update(headers)
+    if auth: h['Cookie'] = CK
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30) as r:
+                return json.loads(r.read().decode())
+        except Exception as e:
+            if k == tries - 1:
+                if auth: raise
+                return {}
+            time.sleep(1.5)
+
+
+def pf(st, lim):
+    return {'x-fantasy-filter': json.dumps({'players': {'filterStatus': {'value': st}, 'filterSlotIds': {'value': list(range(12))},
+            'sortPercOwned': {'sortPriority': 1, 'sortAsc': False}, 'limit': lim}})}
+
+
+def r1(x):
+    if x is None: return ''
+    v = round(x * 10) / 10
+    return str(int(v)) if v == int(v) else str(v)
+
+
+def fgs(x):
+    if not x or not x.get('averageStats'): return ''
+    a = x['averageStats']; m, t = a.get('13'), a.get('14')
+    if not t or t <= 0: return ''
+    return r1(m / t * 100) + '/' + r1(t)
+
+
+def S(pl, s, sp, src):
+    for x in pl.get('stats') or []:
+        if x.get('seasonId') == s and x.get('statSplitTypeId') == sp and x.get('statSourceId') == src: return x
+    return None
+
+
+def main():
+    out_path = sys.argv[1] if len(sys.argv) > 1 else 'data.json'
+    TP = j(BASE + '?view=mStatus', auth=True)['status']['latestScoringPeriod']
+    with cf.ThreadPoolExecutor(8) as ex:
+        fut = [ex.submit(j, BASE + '?view=mTeam&view=mMatchupScore&view=mSettings&view=mStatus', None, True),
+               ex.submit(j, BASE + '?view=mRoster&scoringPeriodId=' + str(TP + 1), None, True),
+               ex.submit(j, BASE + '?view=kona_player_info', pf(['ONTEAM'], 220), True),
+               ex.submit(j, BASE + '?view=kona_player_info', pf(['FREEAGENT', 'WAIVERS'], 140), True),
+               ex.submit(j, f'https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/{SEASON}?view=proTeamSchedules_wl'),
+               ex.submit(j, 'https://site.api.espn.com/apis/v2/sports/basketball/nba/standings')]
+        lg, rost, own, fa, pro, stn = [f.result() for f in fut]
+    if not lg.get('teams') or not own.get('players'):
+        raise SystemExit('ESPN returned no league data: the espn_s2/SWID cookies are probably expired.')
+    today, cmp = lg['status']['latestScoringPeriod'], lg['status']['currentMatchupPeriod']
+    ab = {t['id']: t['abbrev'] for t in pro['settings']['proTeams']}
+    owner = {}
+    for t in rost['teams']:
+        for e in t['roster']['entries']: owner[e['playerId']] = t['id']
+    posN = {0: 'PG', 1: 'SG', 2: 'SF', 3: 'PF', 4: 'C'}
+    injN = {'OUT': 'O', 'DAY_TO_DAY': 'D', 'SUSPENSION': 'O', 'INJURY_RESERVE': 'O'}
+    seen, allp = set(), []
+    for p in own['players'] + fa['players']:
+        if p['player']['id'] in seen: continue
+        seen.add(p['player']['id']); allp.append(p)
+
+    def age(p):
+        a = j('https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/' + str(p['player']['id']))
+        return p['player']['id'], [a.get('age') or '', (a.get('experience') or {}).get('years', '') if a.get('experience') else '']
+    with cf.ThreadPoolExecutor(16) as ex:
+        ages = dict(ex.map(age, allp))
+
+    rows = []
+    for p in allp:
+        pl = p['player']
+        s0, s1, s2, s3, pr, l = S(pl, SEASON, 0, 0), S(pl, SEASON, 1, 0), S(pl, SEASON, 2, 0), S(pl, SEASON, 3, 0), S(pl, SEASON, 0, 1), S(pl, SEASON - 1, 0, 0)
+        av = (s0 or {}).get('averageStats') or {}
+        o = owner.get(pl['id']) or (-1 if p.get('status') == 'WAIVERS' else 0)
+        ag = ages.get(pl['id'], ['', ''])
+        aa = lambda x: x.get('appliedAverage') if x else None
+        r = [pl['fullName'], ab.get(pl.get('proTeamId'), 'FA'), '/'.join(posN[x] for x in pl.get('eligibleSlots', []) if x < 5),
+             injN.get(pl.get('injuryStatus'), ''), r1(aa(s0)), r1(aa(s1)), r1(aa(s2)), r1(aa(s3)), r1(av.get('40')),
+             r1(((s1 or {}).get('averageStats') or {}).get('40')), r1(((s0 or {}).get('stats') or {}).get('42') or 0), str(o),
+             str(ag[0]), str(ag[1]), r1(aa(l)), r1(((l or {}).get('stats') or {}).get('42') or 0), r1(aa(pr)), fgs(s0), fgs(s2), fgs(l)]
+        if o > 0 or float(r[4] or 0) >= 15: rows.append('|'.join(r))
+
+    first = min((g['date'] for t in pro['settings']['proTeams'] for g in (t.get('proGamesByScoringPeriod') or {}).get(str(today), [])), default=None)
+    sch = []
+    for t in pro['settings']['proTeams']:
+        if not t['id']: continue
+        gs = []
+        for k, v in (t.get('proGamesByScoringPeriod') or {}).items():
+            if today <= int(k) <= today + 150 and v:
+                g = v[0]; h = g['homeProTeamId'] == t['id']
+                gs.append((int(k), k + ('v' if h else '@') + ab[g['awayProTeamId'] if h else g['homeProTeamId']]))
+        sch.append(ab[t['id']] + ':' + ','.join(x for _, x in sorted(gs)))
+    deff = []
+    for c in stn['children']:
+        for e in c['standings']['entries']:
+            g = lambda k: next(x['value'] for x in e['stats'] if x['name'] == k)
+            deff.append(f"{e['team']['abbreviation']}|{g('avgPointsAgainst'):.1f}|{int(g('wins') + g('losses'))}")
+    cur = [[m.get('home', {}).get('teamId'), round(m.get('home', {}).get('totalPoints') or 0), m['away']['teamId'] if m.get('away') else 0,
+            round((m.get('away') or {}).get('totalPoints') or 0)] for m in lg['schedule'] if m['matchupPeriodId'] == cmp]
+    mu = ','.join(f"{m['matchupPeriodId']}:{m.get('home', {}).get('teamId')}v{m['away']['teamId'] if m.get('away') else 0}"
+                  for m in lg['schedule'] if m['matchupPeriodId'] > cmp and m.get('playoffTierType') == 'NONE')
+    meT = next(t for t in lg['teams'] if t['id'] == ME)
+    inj = [p for p in allp if p['player'].get('injuryStatus') and p['player']['injuryStatus'] != 'ACTIVE'
+           and (owner.get(p['player']['id']) or ((S(p['player'], SEASON, 0, 0) or {}).get('appliedAverage') or 0) >= 22)]
+
+    def news(p):
+        n = j('https://site.api.espn.com/apis/fantasy/v2/games/fba/news/players?limit=2&playerId=' + str(p['player']['id']))
+        f = (n.get('feed') or [None])[0]
+        if not f: return None
+        ts = 0
+        try: ts = int(datetime.datetime.fromisoformat(f['published'].replace('Z', '+00:00')).timestamp() * 1000)
+        except Exception: pass
+        txt = ((f.get('headline') or '') + ' ' + re.sub(r'<[^>]+>', '', f.get('story') or ''))
+        txt = re.sub(r'[|\n]', ' ', txt)[:180]
+        return f"{p['player']['fullName']}|{ts}|{txt}"
+    with cf.ThreadPoolExecutor(16) as ex:
+        nw = [x for x in ex.map(news, inj) if x]
+
+    base_dt = datetime.datetime.fromtimestamp(first / 1000, TZ) if first else datetime.datetime.now(TZ)
+    mid = base_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    tx = lambda t: ((t.get('transactionCounter') or {}).get('matchupAcquisitionTotals') or {}).get(str(cmp), 0)
+    mp = lg['settings']['scheduleSettings']['matchupPeriods']
+    out = {'gen': int(time.time() * 1000), 'today': today, 'firstTip': first or 0, 'todayMs': int(mid.timestamp() * 1000), 'cmp': cmp, 'me': ME,
+           'league': lg['settings']['name'],
+           'teams': [[t['id'], t['name'], t['record']['overall']['wins'], t['record']['overall']['losses'], round(t['record']['overall']['pointsFor']), tx(t)] for t in lg['teams']],
+           'weeks': {'map': mp, 'cur': (mp.get(str(cmp)) or [cmp])[0], 'monday': today - mid.weekday(),
+                     'po': sorted({m['matchupPeriodId'] for m in lg['schedule'] if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'})},
+           'news': '\n'.join(nw), 'cur': cur, 'mu': mu, 'acq': tx(meT), 'lim': 7,
+           'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
+           'rows': '\n'.join(rows), 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud'}
+    assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30
+    json.dump(out, open(out_path, 'w'), separators=(',', ':'))
+    print('ok', len(rows), 'players', 'score', [c for c in cur if ME in (c[0], c[2])])
+
+
+if __name__ == '__main__':
+    main()
