@@ -165,6 +165,7 @@ td{border-bottom-color:light-dark(#eef0f5,#182038)}
 body.other header{background:linear-gradient(135deg,#1a0f1f 0%,#2a1636 55%,#3a1430 100%)}
 .eyebrow a{color:#ffc4a3;text-transform:none;letter-spacing:0;font-weight:600;margin-left:4px}
 @media(max-width:640px){.viewas{justify-self:stretch;margin:0}.viewas select{flex:1;max-width:none}}
+.rs{margin:6px 0 0;padding-left:18px;line-height:1.5}.rs li{margin-bottom:6px;color:var(--ink)}.rs li::marker{color:currentColor}.rs li.up::marker{color:var(--ok)}.rs li.dn::marker{color:var(--co)}
 /* reveal on scroll */
 .rv{opacity:0;transform:translateY(12px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
 .rv.in{opacity:1;transform:none}
@@ -274,6 +275,9 @@ th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var
 <div class="card" style="margin-top:16px"><h3>Injury report and return dates</h3><div id="injList" class="cols2"></div></div>
 </section>
 
+<section id="player"><div class="sh"><h2>Player lookup</h2><p>Search anyone in the league or on waivers. You get a call (hold, sell high, buy low, add, stream, pass) and the reasons behind it: minutes, who's out on his team, shooting luck, health, age, schedule and what ESPN projects.</p></div>
+<div class="card"><input id="plQ" list="plList" placeholder="Type a player's name…" autocomplete="off" style="width:100%;font-size:17px;padding:12px 14px"><datalist id="plList"></datalist><div id="plSug" class="chips" style="margin-top:10px"></div></div>
+<div id="plOut" style="margin-top:16px"></div></section>
 <section id="val"><div class="sh"><h2>Buy low, sell high</h2><p>A cold stretch alone isn't a buy-low. Players show here only if their minutes and shot volume held but their scoring or shooting dipped below their normal (FG% vs this season and last). Aging players whose shooting has slid all year, and injured players, are left out. Sell-high checks whether a hot run comes from a bigger role (real) or hot scoring on the same minutes (likely to cool).</p></div>
 <div class="grid"><div class="card"><h3>Buy low</h3><div id="buyT"></div></div><div class="card"><h3>Sell high</h3><div id="sellT"></div></div><div class="card"><h3>Free agents heating up</h3><div id="hotT"></div></div></div>
 </section>
@@ -479,7 +483,7 @@ const why=p=>{const b=[`season ${fmt(p.f)}`];if(p.role&&Math.abs(p.role-p.f)>2)b
 function sim(roster,days,skip){let tot=0;const out=days.map(d=>{const c=roster.filter(p=>plays(p,d)&&!(skip&&skip(p,d))).map(p=>({p,v:gameVal(p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);const L=lineup(c);tot+=L.tot;const vr=L.own.reduce((s,i)=>i<0?s:s+(0.38*c[i].v)**2,0);return{d,n:c.length,open:10-L.n,pts:L.tot,vr}});return{tot,out,vr:out.reduce((s,o)=>s+o.vr,0)}}
 
 /* nav */
-const SECS=[['next','Do next'],['week','This week'],['stream','Streaming'],['fa','Free agents'],['inj','Injuries'],['val','Buy / sell'],['teams','Teams'],['make','Trade finder'],['trade','Trade analyzer'],['playoffs','Playoffs'],['power','Rankings'],['how','How it works']];
+const SECS=[['next','Do next'],['week','This week'],['stream','Streaming'],['fa','Free agents'],['inj','Injuries'],['val','Buy / sell'],['player','Players'],['teams','Teams'],['make','Trade finder'],['trade','Trade analyzer'],['playoffs','Playoffs'],['power','Rankings'],['how','How it works']];
 const nav=$('nav');nav.innerHTML=SECS.map(([id,l])=>`<a href="#${id}">${l}</a>`).join('');
 function route(){const h=location.hash.slice(1),id=SECS.some(s=>s[0]==h)?h:'next';document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==id));nav.querySelectorAll('a').forEach(a=>{const on=a.getAttribute('href')=='#'+id;a.toggleAttribute('aria-current',on);if(on&&a.scrollIntoView&&innerWidth<900)try{a.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}})}
 addEventListener('hashchange',route);route();
@@ -560,6 +564,81 @@ list('sellT',team(ME).filter(p=>!p.i&&(p.f15>=p.v+3||(p.fgD>=5&&p.f15>=p.v))).ma
 list('hotT',freeA().filter(p=>!p.i&&p.f15>=p.v+3).map(p=>{const s=slump(p);return [p,(s.dm>=2?'Minutes up, role looks real. ':'Same minutes, could be a streak. ')+s.txt,s.dm>=2]}).sort((a,b)=>(b[2]-a[2])||(b[0].f15-a[0].f15)).slice(0,8),'No free agents heating up.')}
 
 /* trades */
+
+/* player lookup */
+const poDays=(()=>{const W=R.weeks;if(!W)return[];const LONG=W.long||[18];const ws=w=>{let d=W.monday;for(let x=W.cur;x<w;x++)d+=LONG.includes(x)?14:7;return d};const reg=Math.max(...(R.mu||'').split(',').filter(Boolean).map(x=>+x.split(':')[0]),R.cmp);const ks=Object.keys(W.map).map(Number).filter(k=>k>reg).sort((a,b)=>a-b);const out=[];ks.forEach(k=>W.map[k].forEach(w=>{for(let x=ws(w);x<ws(w+1);x++)out.push(x)}));return out})();
+const teamPO=t=>poDays.filter(d=>G[t]&&G[t][d]).length;
+const avgPO=(()=>{const ts=Object.keys(G);return ts.length?ts.reduce((s,t)=>s+teamPO(t),0)/ts.length:0})();
+const rankV=(()=>{const a=P.slice().sort((x,y)=>y.v-x.v);const m={};a.forEach((p,i)=>m[p.n]=i+1);return m})();
+function playerCall(p){const pos=[],neg=[],neu=[];const own=p.own==ME?'me':p.own>0?'other':'fa';
+ const next7=[...WEEKS[0],...WEEKS[1]].slice(0,7).filter(d=>plays(p,d)).length;
+ const mates=P.filter(q=>q!==p&&q.t==p.t&&q.i=='O'&&q.v>=30);
+ const minUp=p.m7>0&&p.m7>=p.m+4,minDn=p.m7>0&&p.m7<=p.m-4&&!p.i;const hot=p.f15>0&&p.f15>=p.f+4,cold=p.f15>0&&p.f15<=p.f-4;
+ if(minUp)pos.push(`Minutes up: ${fmt(p.m7)} a game over the last week, against ${fmt(p.m)} on the season.`);
+ if(minDn)neg.push(`Minutes down: ${fmt(p.m7)} over the last week, against ${fmt(p.m)} on the season.`);
+ if(mates.length&&(minUp||hot))neu.push(`${mates.map(q=>q.n).join(' and ')} ${mates.length>1?'are':'is'} out for ${p.t}, which is likely why his role grew. ${mates.some(q=>q.back)?'Expect it to shrink when '+(mates.length>1?'they return':'he returns')+(mates[0].back?' (around '+dayLbl(mates[0].back)+')':'')+'.':''}`);
+ else if(mates.length)neu.push(`${mates.map(q=>q.n).join(' and ')} ${mates.length>1?'are':'is'} out for ${p.t}, so there are extra shots and minutes going around.`);
+ if(hot)pos.push(`Hot: ${fmt(p.f15)} a game over the last 15 days, against ${fmt(p.f)} on the season.`);
+ if(cold)neg.push(`Cold: ${fmt(p.f15)} over the last 15 days, against ${fmt(p.f)} on the season.`);
+ if(p.fgD<=-3&&p.volOK)pos.push(`Shots just aren't falling: ${fmt(p.fg15)}% from the field lately against his normal ${fmt(p.fgN)}%, on the same volume. That usually bounces back.`);
+ if(p.fgD>=4)neg.push(`Shooting ${fmt(p.fg15)}% lately against his normal ${fmt(p.fgN)}%. That's hard to keep up, so expect him to cool off.`);
+ if(p.pj&&p.pj>=p.v+3)pos.push(`ESPN projects ${fmt(p.pj)} a game the rest of the way, more than he's been giving.`);
+ if(p.pj&&p.pj<=p.v-4)neg.push(`ESPN projects only ${fmt(p.pj)} a game from here.`);
+ if(p.g26>=20&&p.a26>=p.f+5)pos.push(`He averaged ${fmt(p.a26)} last season (${p.g26} games), so there's more in the tank.`);
+ if(p.g26>=20&&p.a26&&p.a26<=p.f-6)neu.push(`He's well ahead of last season (${fmt(p.a26)}), a real step up or a hot start.`);
+ if(p.age>=33)neg.push(`Age ${p.age}: more rest days and a higher chance of decline.`);else if(p.age&&p.age<=22)pos.push(`Age ${p.age}: young players usually improve as the season goes on.`);
+ if(p.i=='O')neg.push(`Out right now${p.back?', expected back around '+dayLbl(p.back):''}.${NEWS[p.n]?' Latest: '+NEWS[p.n].t.slice(0,140)+'…':''}`);
+ else if(p.i=='D')neu.push(`Day-to-day.${NEWS[p.n]?' Latest: '+NEWS[p.n].t.slice(0,140)+'…':''}`);
+ if(p.risk)neg.push(`Injury risk: played ${pct(p.r27)} of his team's games this season${p.r26!=null?' and '+pct(p.r26)+' last season':''}.`);
+ else if(p.r27>=0.95&&(p.r26==null||p.r26>=0.85))pos.push('Durable: has barely missed games.');
+ if(p.b2bSit)neg.push('Sits the second night of back-to-backs.');
+ if(next7>=4)pos.push(`${next7} games in the next 7 days.`);else if(next7<=2)neg.push(`Only ${next7} game${next7==1?'':'s'} in the next 7 days.`);
+ const po=teamPO(p.t);if(poDays.length){if(po>=avgPO+1)pos.push(`Strong playoff schedule: ${po} games in your playoff weeks (average ${fmt(avgPO)}).`);else if(po<=avgPO-1)neg.push(`Light playoff schedule: ${po} games in your playoff weeks (average ${fmt(avgPO)}).`)}
+ /* the call */
+ const buyLow=(cold||p.fgD<=-3)&&!minDn&&(p.fgD<=-3&&p.volOK||(p.pj||0)>=p.f15+3||(p.a26||0)>=p.f15+3)&&p.dur>=0.7&&p.age<31&&p.v>=30;
+ const sellHigh=hot&&(p.fgD>=3||(mates.length&&minUp)||p.age>=31||(p.pj&&p.pj<p.f15-4));
+ let call,cls,line;
+ if(own=='me'){
+  if(p.i=='O'&&p.back&&p.back-R.today>21&&p.v<40){call='Hold (stash)';cls='mut';line='Out a while. Keep him if you have room; his value comes back when he does.'}
+  else if(sellHigh&&p.v<48){call='Sell high';cls='warn';line='Playing above his real level right now. Shop him while his numbers look their best.'}
+  else if(p.v>=45){call='Keep';cls='up';line='One of your core players. Only move him for a clear upgrade.'}
+  else if(p.eff<RPL-1&&!(p.i&&p.ceil>RPL+3)&&p.ceil<RPL+3){call='Droppable';cls='dn';line=`He's around streamer level (a good free agent gives about ${fmt(RPL)}). Fine to use his spot for streaming.`}
+  else if(buyLow){call='Hold';cls='up';line='Slumping for fixable reasons. Selling now would be selling low.'}
+  else{call='Hold';cls='up';line='Solid piece. No reason to move him unless a trade clearly helps.'}}
+ else if(own=='other'){
+  if(buyLow){call='Buy low';cls='up';line=`His value is down for reasons that usually fix themselves. Try the trade finder with ${esc(TEAMS[p.own])}.`}
+  else if(sellHigh){call="Don't buy now";cls='warn';line='He\'s at peak value. Wait for his numbers to cool off.'}
+  else if(p.v>=45){call='Trade target';cls='mut';line='A difference-maker, but he\'ll cost real value.'}
+  else if(p.eff<RPL){call='Not worth a trade';cls='dn';line='About what you can find on waivers.'}
+  else{call='Fair value';cls='mut';line='Worth it only at a fair price.'}}
+ else{
+  if(p.i=='O'&&p.v>=35){call='Stash';cls='warn';line='Good player who is hurt. Worth it only if you have IR or a spare spot.'}
+  else if(p.v>=RPL+2&&!p.i){call=p.own==-1?'Claim':'Add';cls='up';line=p.own==-1?`Better than a typical streamer. On waivers until ${dayLbl(p.wvDay)}.`:'Better than a typical streamer and available now.'}
+  else if(p.v>=RPL-4&&next7>=4){call='Stream';cls='mut';line=`Good for a few games: ${next7} in the next 7 days.`}
+  else if(minUp&&p.f7>=RPL){call='Watch';cls='warn';line='His role is growing. Keep an eye on him.'}
+  else{call='Pass';cls='dn';line='Not good enough to use a roster spot on.'}}
+ return {call,cls,line,pos,neg,neu,next7,po,own}}
+function renderPlayer(name){const o=$('plOut');const p=P.find(x=>x.n.toLowerCase()==String(name).toLowerCase());if(!p){o.innerHTML='';return}
+ const c=playerCall(p);const ownTxt=c.own=='me'?'On your team':c.own=='other'?'On '+esc(TEAMS[p.own]):p.own==-1?'On waivers until '+dayLbl(p.wvDay):'Free agent';
+ const st=(l,v,sub)=>`<div class="kpi"><small>${l}</small><b>${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
+ const fgT=x=>x?fmt(x)+'%':'–';const days=[...WEEKS[0],...WEEKS[1]].slice(0,7);
+ o.innerHTML=`<div class="card"><div class="row2" style="align-items:flex-start"><div><h3 style="font-size:22px;margin:0">${esc(p.n)}</h3><div class="mut" style="margin-top:4px">${esc(p.t)} · ${esc(p.p)} · age ${p.age||'?'} · ${ownTxt} ${pills(p)}</div></div><div style="text-align:right"><span class="gain ${c.cls}" style="font-size:24px">${c.call}</span><div class="mut" style="font-size:12px;margin-top:2px">#${rankV[p.n]} in value of ${P.length}</div></div></div>
+ <p style="margin:12px 0 0;font-size:16px">${c.line}</p>
+ <div class="kpis" style="margin-top:16px">${st('Value',fmt(p.v),'rest-of-season per game')}${st('Season',fmt(p.f),p.gp+' games')}${st('Last 15 days',p.f15?fmt(p.f15):'–')}${st('Last 30 days',p.f30?fmt(p.f30):'–')}${st('ESPN projection',p.pj?fmt(p.pj):'–')}${st('Last season',p.g26?fmt(p.a26):'–',p.g26?p.g26+' games':'')}${st('Minutes',fmt(p.m),'last week '+(p.m7?fmt(p.m7):'–'))}${st('FG%',fgT(p.fg),'last 15 '+fgT(p.fg15)+' · last yr '+fgT(p.fg26))}</div>
+ <div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+  <div><h3 style="font-size:14px">Why it looks good</h3>${c.pos.length?'<ul class="rs">'+c.pos.map(x=>`<li class="up">${x}</li>`).join('')+'</ul>':'<p class="mut">Nothing stands out.</p>'}</div>
+  <div><h3 style="font-size:14px">Concerns</h3>${c.neg.length?'<ul class="rs">'+c.neg.map(x=>`<li class="dn">${x}</li>`).join('')+'</ul>':'<p class="mut">None right now.</p>'}</div></div>
+ ${c.neu.length?'<ul class="rs" style="margin-top:8px">'+c.neu.map(x=>`<li class="mut">${x}</li>`).join('')+'</ul>':''}
+ <h3 style="font-size:14px;margin-top:16px">Next 7 days</h3><div class="chips">${days.map(d=>chip(p,d)||`<span class="chip" style="opacity:.45">${dayLbl(d).split(' ')[0]} –</span>`).join('')}</div>
+ ${c.own=='other'?`<div style="margin-top:16px"><button type="button" class="pri" id="plTrade">Find trades for him</button></div>`:''}</div>`;
+ const tb=$('plTrade');if(tb)tb.onclick=()=>{mkTeam=p.own;wantT=mkTeam;want=new Set([p.n]);location.hash='make';renderMake()}}
+{const dl=$('plList');dl.innerHTML=P.slice().sort((a,b)=>b.v-a.v).map(p=>`<option value="${esc(p.n)}">`).join('');
+ const q=$('plQ'),sug=$('plSug');const show=()=>{const t=q.value.trim().toLowerCase();const hit=P.find(x=>x.n.toLowerCase()==t);if(hit){renderPlayer(hit.n);sug.innerHTML='';return}
+  const m=t.length<2?team(ME).slice().sort((a,b)=>b.v-a.v):P.filter(x=>x.n.toLowerCase().includes(t)).sort((a,b)=>b.v-a.v).slice(0,10);
+  sug.innerHTML=(t.length<2?'<span class="mut" style="font-size:13px;margin-right:4px">Your team:</span>':'')+m.map(x=>`<button type="button" class="chip" data-n="${esc(x.n)}" style="cursor:pointer">${esc(x.n)}</button>`).join('');
+  sug.querySelectorAll('button').forEach(b=>b.onclick=()=>{q.value=b.dataset.n;show()})};
+ q.addEventListener('input',show);q.addEventListener('change',show);show()}
+
 let mkTeam=OTH[0];const SK='hl-shop'+(MINE?'':'-'+ME);let shop=new Set();try{const s=JSON.parse(localStorage.getItem(SK));if(Array.isArray(s))shop=new Set(s)}catch(e){}
 const RPLM=(()=>{const f=P.filter(p=>p.own<=0&&!p.i).map(p=>p.mkt).sort((a,b)=>b-a).slice(0,10);return f.length?f.reduce((s,v)=>s+v,0)/f.length:30})();
 
