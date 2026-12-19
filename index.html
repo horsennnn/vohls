@@ -486,13 +486,18 @@ for(let k=0;k<n;k++){let best=null;
     if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,st,ne}}}}
  if(!best)break;ent=best.ne;used.add(best.add.n);moves.push({day:best.d,drop:best.e.p,add:best.add,st:best.st,gain:best.t-cur});cur=best.t}
 moves.sort((a,b)=>a.day-b.day);return{base,cur,moves,ent,F}}
+/* every good pickup for each remaining day, so you're never stuck with one name */
+function options(days){const F=days[0];const mine=team(ME).filter(p=>spots.has(p.n));const rest=(p,d)=>days.filter(x=>x>=d&&plays(p,x)).reduce((s,x)=>s+gameVal(p,x),0);
+ return days.filter(d=>d>=F).map(d=>{const low=mine.map(p=>({p,pts:rest(p,d)})).sort((a,b)=>a.pts-b.pts)[0];
+  const list=freeA().filter(p=>!p.i&&plays(p,d)&&(p.own!=-1||d>=(p.wvDay??F+1))).map(p=>({p,g:days.filter(x=>x>=d&&plays(p,x)).length,pts:rest(p,d)})).sort((a,b)=>b.pts-a.pts).slice(0,6);
+  return `<div class="card" style="margin-top:14px"><h3>Best pickups for ${dayLbl(d)}${d==F?' (today)':''}</h3>${list.map(x=>`<div class="item"><div class="row2"><div><span class="nm">${esc(x.p.n)}</span>${pills(x.p)} <span class="mut">${esc(x.p.t)} · ${esc(x.p.p)}</span><div class="chips" style="margin-top:6px">${days.filter(y=>y>=d).map(y=>chip(x.p,y)).join('')}</div><div class="why">${x.g} game${x.g==1?'':'s'} from ${dayLbl(d)} to Sunday · value ${fmt(x.p.v)}${x.p.own==-1?' · waiver claim':' · free agent, add right away'}${low?` · vs ${esc(low.p.n)} ${x.pts-low.pts>=0?'+':''}${Math.round(x.pts-low.pts)}`:''}</div></div><span class="gain ${x.pts-(low?low.pts:0)>0?'':'mut'}">${Math.round(x.pts)}</span></div></div>`).join('')||'<p class="mut">Nobody worth adding plays that day.</p>'}</div>`}).join('')}
 function optimize(){const days=WEEKS[+$('sWeek').value],n=+$('sMoves').value,o=$('sOut');
 if(!team(ME).some(p=>spots.has(p.n))){o.innerHTML='<p class="mut">Tick at least one streaming spot.</p>';return}
 const {base,cur,moves,ent,F}=plan(days,n,spots);
-if(!moves.length){o.innerHTML=`<p class="mut">No add beats your streaming spots that week. Projected ${Math.round(base)} points.</p>`;return}
+if(!moves.length){o.innerHTML=`<p class="mut">No add beats your streaming spots that week. Projected ${Math.round(base)} points.</p>`+options(days);return}
 o.innerHTML=`<div class="big up">+${Math.round(cur-base)}</div><div class="mut" style="margin-bottom:10px">projected points · ${Math.round(base)} → ${Math.round(cur)}</div>`+moves.map(m=>{const add=ent.find(e=>e.p===m.add);const g=days.filter(d=>d>=add.from&&d<=add.to&&plays(m.add,d));const boost=g.length?g.reduce((s,d)=>s+oppF(m.add,d),0)/g.length-1:0;
 return `<div class="item"><div class="row2"><div><div class="mut" style="font-size:12px;font-weight:600;margin-bottom:2px">${m.day==F?'Now (before '+dayLbl(m.day)+' games)':'Before '+dayLbl(m.day)+' games'}</div><span class="mut">Drop</span> <span class="nm">${esc(m.drop.n)}</span>${pills(m.drop)}<br><span class="mut">Add</span> <span class="nm">${esc(m.add.n)}</span>${pills(m.add)} <span class="mut">${esc(m.add.t)}</span><div class="chips" style="margin-top:6px">${g.map(d=>chip(m.add,d)).join('')}</div><div class="why">${g.length} game${g.length==1?'':'s'} for you · value ${fmt(m.add.v)} · matchups ${boost>=0?'+':''}${Math.round(boost*100)}% vs average${m.add.own==-1?` · <b>waiver claim</b>: put the claim in now, he joins you ${dayLbl(m.add.wvDay)} if no one ahead of you claims him`:''}${!m.drop._s&&m.drop.ros>m.add.ros*1.2+20?' · <span class="dn">worth more than him long-term</span>':''}</div></div><span class="gain">+${Math.round(m.gain)}</span></div></div>`}).join('')+
-`<p class="note">Moves are listed in order. A player you add can be streamed out again later in the week. ESPN shows ${R.acq} of ${R.lim} pickups used this matchup. You make the moves on ESPN; this page changes nothing.</p>`}
+`<p class="note">Moves are listed in order. A player you add can be streamed out again later in the week. ESPN shows ${R.acq} of ${R.lim} pickups used this matchup. You make the moves on ESPN; this page changes nothing.</p>`+options(days)}
 $('sWeek').addEventListener('change',()=>{renderSpots();optimize()});$('sMoves').addEventListener('change',optimize);
 
 /* free agents */
