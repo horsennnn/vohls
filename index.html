@@ -156,6 +156,15 @@ td{border-bottom-color:light-dark(#eef0f5,#182038)}
 #upd::backdrop{background:rgba(7,10,20,.6);backdrop-filter:blur(4px)}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 
+
+.viewas{grid-column:1/-1;justify-self:end;display:flex;align-items:center;gap:8px;margin:-8px 0 -6px}
+.viewas label{font:700 11px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8f98c0}
+.viewas select{min-height:36px;font-size:14px;font-weight:600;color:#fff;background-color:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:0 34px 0 12px;max-width:62vw;backdrop-filter:blur(8px)}
+.viewas select option{color:#0c1222;background:#fff}
+.viewas select:hover{background-color:rgba(255,255,255,.14)}
+body.other header{background:linear-gradient(135deg,#1a0f1f 0%,#2a1636 55%,#3a1430 100%)}
+.eyebrow a{color:#ffc4a3;text-transform:none;letter-spacing:0;font-weight:600;margin-left:4px}
+@media(max-width:640px){.viewas{justify-self:stretch;margin:0}.viewas select{flex:1;max-width:none}}
 /* reveal on scroll */
 .rv{opacity:0;transform:translateY(12px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
 .rv.in{opacity:1;transform:none}
@@ -163,7 +172,7 @@ td{border-bottom-color:light-dark(#eef0f5,#182038)}
 @media(max-width:640px){.sb{padding:12px 16px}.sb b{font-size:32px}.hd{padding:22px 16px 20px}}
 @media (prefers-reduced-motion:reduce){.glow{animation:none}.rv{opacity:1;transform:none}}
 </style>
-<header><div class="wrap hd">
+<header><div class="wrap hd"><div class="viewas"><label for="viewAs">View as</label><select id="viewAs"></select></div>
 <div><div class="eyebrow">Vohls stream lab</div><h1 id="hName">Your team</h1><div class="meta"><span class="live"></span><span id="hMeta">Loading league data…</span> <button type="button" id="updBtn" class="updb">Update now</button></div></div>
 <div class="sb"><div class="sbt"><span>You</span><b id="sMe">–</b></div><i>vs</i><div class="sbt"><span id="sOpN">Opponent</span><b id="sOp">–</b></div></div>
 <div class="proj" id="proj"></div>
@@ -346,7 +355,10 @@ try{const L=JSON.parse(localStorage.getItem('hl-data')||'null');if(L&&L.gen>R.ge
 window.__hlGen=R.gen;window.__hlLeague=R.league;
 /* another device may have pasted something newer */
 (async()=>{try{if(!window.claude)return;const db=await window.claude.use('db');if(!db)return;const sn=await db.doc('feed/latest').get();if(!sn.exists)return;const x=sn.data();if(x.gen>R.gen){const d=JSON.parse(x.json);if(d.league!==R.league)return;try{localStorage.setItem('hl-data',x.json)}catch(e){}const b=document.getElementById('updBtn');b.textContent='Newer data found, tap to load';b.classList.add('stale');b.onclick=e=>{e.stopImmediatePropagation();location.reload()}}}catch(e){}})();
-const DAY=864e5,ME=R.me,$=id=>document.getElementById(id);
+const DAY=864e5,$=id=>document.getElementById(id);
+/* "View as": any team in the league, chosen from the menu at the top right (?team=ID in the address) */
+const ME=(()=>{const q=+new URLSearchParams(location.search).get('team');return R.teams.some(t=>t[0]==q)?q:R.me})();const MINE=ME==R.me;
+const ACQ=MINE?R.acq:((R.teams.find(t=>t[0]==ME)||[])[5]||0);
 const TEAMS={},REC={},NOW={};R.teams.forEach(([id,n,w,l,pf])=>{TEAMS[id]=n;REC[id]=[w,l,pf]});
 let OPP=0;R.cur.forEach(([a,x,b,y])=>{NOW[a]=x;if(b)NOW[b]=y;if(a==ME)OPP=b;if(b==ME)OPP=a});
 const OTH=R.teams.map(t=>t[0]).filter(i=>i!=ME);
@@ -358,6 +370,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=x=>(Math.round(x*10)/10).toFixed(1),pct=x=>Math.round(x*100)+'%',num=x=>x===''||x==null?0:+x;
 
 $('hName').textContent=TEAMS[ME];
+{const vs=$('viewAs');vs.innerHTML=R.teams.map(t=>`<option value="${t[0]}"${t[0]==ME?' selected':''}>${esc(t[1])}${t[0]==R.me?' (you)':''}</option>`).join('');
+ vs.addEventListener('change',()=>{const u=new URL(location.href);if(+vs.value==R.me)u.searchParams.delete('team');else u.searchParams.set('team',vs.value);location.href=u.toString()});
+ if(!MINE){document.body.classList.add('other');const eb=document.querySelector('.eyebrow');eb.innerHTML='Viewing as '+esc(TEAMS[ME])+' · <a href="'+location.pathname+location.hash+'">back to my team</a>'}}
 if(Date.now()-R.gen>3*36e5)$('updBtn').classList.add('stale');
 $('hMeta').textContent=`${R.league} · H2H points · ${REC[ME][0]}–${REC[ME][1]} · updated ${new Date(R.gen).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
 const LIVE={};(R.live||[]).forEach(([a,x,b,y])=>{LIVE[a]=x;if(b)LIVE[b]=y});const SC=t=>LIVE[t]??NOW[t];
@@ -468,10 +483,10 @@ $('proj').textContent=OPP?`Projected final ${Math.round(a)} – ${Math.round(b)}
 $('weekH').textContent=!OPP?'Bye week':a>=b?`On track to win by ${Math.round(a-b)}`:`Behind by ${Math.round(b-a)}. Streaming can close it`}
 
 /* streaming */
-const KEY='hl-streamers';let spots=null;try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))spots=new Set(s)}catch(e){}
+const KEY='hl-streamers'+(MINE?'':'-'+ME);let spots=null;try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))spots=new Set(s)}catch(e){}
 if(!spots){spots=new Set(team(ME).filter(p=>p.i!='O'&&p.n!='Kevin Porter Jr.').sort((a,b)=>a.v-b.v).slice(0,2).map(p=>p.n))}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...spots]))}catch(e){}};
-function renderSpots(){$('spots').innerHTML='<div class="cols" style="grid-template-columns:1fr">'+team(ME).sort((a,b)=>a.v-b.v).map(p=>`<label class="ck"><input type="checkbox" data-n="${esc(p.n)}" ${spots.has(p.n)?'checked':''} ${p.n=='Jimmy Butler III'?'disabled':''}><span><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${p.n=='Jimmy Butler III'?'In your IR slot, so dropping him opens no spot':`Value ${fmt(p.v)} per game · ${(n=>n+' game'+(n==1?'':'s'))(WEEKS[+$('sWeek').value||0].filter(d=>plays(p,d)).length)} this week`}</span></span></label>`).join('')+'</div>';
+function renderSpots(){$('spots').innerHTML='<div class="cols" style="grid-template-columns:1fr">'+team(ME).sort((a,b)=>a.v-b.v).map(p=>`<label class="ck"><input type="checkbox" data-n="${esc(p.n)}" ${spots.has(p.n)?'checked':''} ${(p.n=='Jimmy Butler III'&&MINE)?'disabled':''}><span><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${(p.n=='Jimmy Butler III'&&MINE)?'In your IR slot, so dropping him opens no spot':`Value ${fmt(p.v)} per game · ${(n=>n+' game'+(n==1?'':'s'))(WEEKS[+$('sWeek').value||0].filter(d=>plays(p,d)).length)} this week`}</span></span></label>`).join('')+'</div>';
 $('spots').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{c.checked?spots.add(c.dataset.n):spots.delete(c.dataset.n);save();optimize()}))}
 $('sWeek').innerHTML=WEEKS.map((w,i)=>w.length?`<option value="${i}">${i==0?'This week':i==1?'Next week':'Week after'} · ${dayLbl(w[0])} – ${dayLbl(w[w.length-1])}</option>`:'').join('');
 function simW(ent,days){let tot=0;days.forEach(d=>{const c=ent.filter(e=>d>=e.from&&d<=e.to&&plays(e.p,d)).map(e=>({p:e.p,v:gameVal(e.p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);tot+=lineup(c).tot});return tot}
@@ -497,7 +512,7 @@ const {base,cur,moves,ent,F}=plan(days,n,spots);
 if(!moves.length){o.innerHTML=`<p class="mut">No add beats your streaming spots that week. Projected ${Math.round(base)} points.</p>`+options(days);return}
 o.innerHTML=`<div class="big up">+${Math.round(cur-base)}</div><div class="mut" style="margin-bottom:10px">projected points · ${Math.round(base)} → ${Math.round(cur)}</div>`+moves.map(m=>{const add=ent.find(e=>e.p===m.add);const g=days.filter(d=>d>=add.from&&d<=add.to&&plays(m.add,d));const boost=g.length?g.reduce((s,d)=>s+oppF(m.add,d),0)/g.length-1:0;
 return `<div class="item"><div class="row2"><div><div class="mut" style="font-size:12px;font-weight:600;margin-bottom:2px">${m.day==F?'Now (before '+dayLbl(m.day)+' games)':'Before '+dayLbl(m.day)+' games'}</div><span class="mut">Drop</span> <span class="nm">${esc(m.drop.n)}</span>${pills(m.drop)}<br><span class="mut">Add</span> <span class="nm">${esc(m.add.n)}</span>${pills(m.add)} <span class="mut">${esc(m.add.t)}</span><div class="chips" style="margin-top:6px">${g.map(d=>chip(m.add,d)).join('')}</div><div class="why">${g.length} game${g.length==1?'':'s'} for you · value ${fmt(m.add.v)} · matchups ${boost>=0?'+':''}${Math.round(boost*100)}% vs average${m.add.v<Math.max(23,RPL*0.72)?' · <span class="warn">weak player, but his extra game makes it the smart move this week; drop him after</span>':''}${m.add.own==-1?` · <b>waiver claim</b>: put the claim in now, he joins you ${dayLbl(m.add.wvDay)} if no one ahead of you claims him`:''}${!m.drop._s&&m.drop.ros>m.add.ros*1.2+20?' · <span class="dn">worth more than him long-term</span>':''}</div></div><span class="gain">+${Math.round(m.gain)}</span></div></div>`}).join('')+
-`<p class="note">Moves are listed in order. A player you add can be streamed out again later in the week. ESPN shows ${R.acq} of ${R.lim} pickups used this matchup. You make the moves on ESPN; this page changes nothing.</p>`+options(days)}
+`<p class="note">Moves are listed in order. A player you add can be streamed out again later in the week. ESPN shows ${ACQ} of ${R.lim} pickups used this matchup. You make the moves on ESPN; this page changes nothing.</p>`+options(days)}
 $('sWeek').addEventListener('change',()=>{renderSpots();optimize()});$('sMoves').addEventListener('change',optimize);
 
 /* free agents */
@@ -534,7 +549,7 @@ list('sellT',team(ME).filter(p=>!p.i&&(p.f15>=p.v+3||(p.fgD>=5&&p.f15>=p.v))).ma
 list('hotT',freeA().filter(p=>!p.i&&p.f15>=p.v+3).map(p=>{const s=slump(p);return [p,(s.dm>=2?'Minutes up, role looks real. ':'Same minutes, could be a streak. ')+s.txt,s.dm>=2]}).sort((a,b)=>(b[2]-a[2])||(b[0].f15-a[0].f15)).slice(0,8),'No free agents heating up.')}
 
 /* trades */
-let mkTeam=OTH[0];const SK='hl-shop';let shop=new Set();try{const s=JSON.parse(localStorage.getItem(SK));if(Array.isArray(s))shop=new Set(s)}catch(e){}
+let mkTeam=OTH[0];const SK='hl-shop'+(MINE?'':'-'+ME);let shop=new Set();try{const s=JSON.parse(localStorage.getItem(SK));if(Array.isArray(s))shop=new Set(s)}catch(e){}
 const RPLM=(()=>{const f=P.filter(p=>p.own<=0&&!p.i).map(p=>p.mkt).sort((a,b)=>b-a).slice(0,10);return f.length?f.reduce((s,v)=>s+v,0)/f.length:30})();
 
 const bestFA=()=>freeA().filter(p=>!p.i).sort((a,b)=>b.ros-a.ros)[0];
@@ -626,7 +641,7 @@ $('tmTabs').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=
 $('tmT').innerHTML='<thead><tr><th>Player</th><th>Value</th><th>Season</th><th>Last 15</th><th>Min</th><th>Games played</th><th>This week</th><th>Rest of season</th></tr></thead><tbody>'+team(tmT).sort((a,b)=>b.ros-a.ros).map(p=>`<tr><td><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${esc(p.t)} · ${esc(p.p)}${p.age?' · age '+p.age:''}</span></td><td><b>${p.i=='O'?'out':fmt(p.v)}</b></td><td>${fmt(p.f)}</td><td class="${p.f15>p.f+3?'up':p.f15&&p.f15<p.f-3?'dn':''}">${p.f15?fmt(p.f15):'–'}</td><td class="${p.m7>p.m+3?'up':p.m7&&p.m7<p.m-3?'dn':''}">${fmt(p.m7||p.m)}</td><td class="${p.r27<.8?'dn':''}">${pct(p.r27)}${p.r26!=null?` <span class="mut">/ ${pct(p.r26)} last yr</span>`:''}</td><td><div class="chips" style="justify-content:flex-end">${d.map(x=>chip(p,x)).join('')||'<span class="mut">–</span>'}</div></td><td>${Math.round(p.ros)}</td></tr>`).join('')+'</tbody>'}
 
 /* do next */
-function renderNext(){const items=[],left=Math.max(0,R.lim-R.acq),d0=WEEKS[0];
+function renderNext(){const items=[],left=Math.max(0,R.lim-ACQ),d0=WEEKS[0];
 const tag=(t,c)=>`<span class="pill ${c}" style="margin:0 8px 0 0">${t}</span>`;
 if(d0.length){const day=d0[0];const me=sim(team(ME),[day]).out[0];
  const pl=left?plan(d0,Math.min(left,3),spots):{moves:[]};const first=pl.moves.filter(m=>m.day==day);
@@ -656,9 +671,9 @@ if(WEEKS[1].length){const g=p=>WEEKS[1].filter(d=>plays(p,d)).length;const mine=
  items.push(['plan',`Next week (${dayLbl(WEEKS[1][0])} – ${dayLbl(WEEKS[1][WEEKS[1].length-1])}): your healthy players have ${mine} games.`,`Best free agents for that week: ${fa.map(x=>x.p.n+' ('+g(x.p)+' games)').join(', ')}. Save a couple of pickups for Monday.`])}
 if(R.deadline&&R.deadline-Date.now()<21*DAY)items.push(['trade','Trade deadline is close.',`It's ${new Date(R.deadline).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`]);
 const lab={now:['Now','pO'],week:['This week','pD'],trade:['Trades','pW'],plan:['Plan ahead','pW']};
-let done={};try{done=JSON.parse(localStorage.getItem('hl-done'))||{}}catch(e){}
+let done={};try{done=JSON.parse(localStorage.getItem('hl-done'+(MINE?'':'-'+ME)))||{}}catch(e){}
 $('nxList').innerHTML=items.length?items.map(([k,t,s])=>{const id=R.today+':'+t;return `<label class="ck" style="align-items:flex-start;padding:12px 4px;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${esc(id)}" ${done[id]?'checked':''} style="margin-top:3px"><span><span class="pill p${lab[k][1].slice(1)}" style="margin:0 8px 0 0">${lab[k][0]}</span><span class="nm" style="${done[id]?'text-decoration:line-through;color:var(--mut)':''}">${esc(t)}</span><span class="sub" style="margin-top:4px;font-size:13px">${esc(s)}</span></span></label>`}).join(''):'<p class="mut">Nothing to do right now.</p>';
-$('nxList').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{done[c.dataset.id]=c.checked;try{localStorage.setItem('hl-done',JSON.stringify(done))}catch(e){}renderNext()}))}
+$('nxList').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{done[c.dataset.id]=c.checked;try{localStorage.setItem('hl-done'+(MINE?'':'-'+ME),JSON.stringify(done))}catch(e){}renderNext()}))}
 
 /* matchup outlook */
 const erf=x=>{const t=1/(1+0.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y};
@@ -666,7 +681,7 @@ const Phi=x=>0.5*(1+erf(x/Math.SQRT2));
 let WINP=null;
 function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.innerHTML='';return}
  const me=sim(team(ME),d),op=sim(team(OPP),d);const sd=Math.sqrt(me.vr+op.vr)||1;const m0=(NOW[ME]||0)+me.tot-(NOW[OPP]||0)-op.tot;
- const myLeft=Math.max(0,R.lim-R.acq),opAcq=(R.teams.find(t=>t[0]==OPP)||[])[5]||0,opLeft=Math.max(0,R.lim-opAcq);
+ const myLeft=Math.max(0,R.lim-ACQ),opAcq=(R.teams.find(t=>t[0]==OPP)||[])[5]||0,opLeft=Math.max(0,R.lim-opAcq);
  const mp=myLeft?plan(d,Math.min(myLeft,3),spots):{cur:me.tot,base:me.tot,moves:[]};
  const opSp=new Set(team(OPP).filter(p=>p.i!='O').sort((a,b)=>a.v-b.v).slice(0,2).map(p=>p.n));
  const opPlan=(()=>{const save=team;return opLeft?planFor(OPP,d,Math.min(opLeft,3),opSp):{cur:op.tot,base:op.tot,moves:[]}})();
@@ -702,7 +717,7 @@ function renderPlayoffs(){const W=R.weeks;if(!W){return}const regEnd=Math.max(..
 
 /* kpis */
 function renderKpis(odds){const d=WEEKS[0];const me=d.length?sim(team(ME),d):{tot:0,out:[]},op=OPP&&d.length?sim(team(OPP),d):{tot:0};const m=(NOW[ME]||0)+me.tot-((NOW[OPP]||0)+op.tot);const empty=me.out.reduce((s,o)=>s+o.open,0);
-$('kpis').innerHTML=[[OPP?'Win chance':'Bye week',OPP&&WINP!=null?Math.round(WINP*100)+'%':'–',OPP?'margin '+(m>=0?'+':'')+Math.round(m):'',WINP!=null&&WINP<0.5?'dn':'up'],['Playoff odds',odds==null?'…':odds+'%','top 4 of 7 make it',''],['Pickups left',Math.max(0,R.lim-R.acq)+'',`${R.acq} of ${R.lim} used this matchup`,''],['Empty lineup spots',empty+'','rest of this week',empty?'dn':'up']].map(([a,b,c,k])=>`<div class="kpi"><small>${a}</small><b class="${k}">${b}</b><span>${c}</span></div>`).join('')}
+$('kpis').innerHTML=[[OPP?'Win chance':'Bye week',OPP&&WINP!=null?Math.round(WINP*100)+'%':'–',OPP?'margin '+(m>=0?'+':'')+Math.round(m):'',WINP!=null&&WINP<0.5?'dn':'up'],['Playoff odds',odds==null?'…':odds+'%','top 4 of 7 make it',''],['Pickups left',Math.max(0,R.lim-ACQ)+'',`${ACQ} of ${R.lim} used this matchup`,''],['Empty lineup spots',empty+'','rest of this week',empty?'dn':'up']].map(([a,b,c,k])=>`<div class="kpi"><small>${a}</small><b class="${k}">${b}</b><span>${c}</span></div>`).join('')}
 
 /* power */
 function renderPower(){const ids=R.teams.map(t=>t[0]),str={};ids.forEach(i=>{str[i]=team(i).map(p=>p.eff).sort((a,b)=>b-a).slice(0,10).reduce((s,v)=>s+v,0)});
