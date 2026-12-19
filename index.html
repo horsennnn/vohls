@@ -683,9 +683,11 @@ function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.inn
  const me=sim(team(ME),d),op=sim(team(OPP),d);const sd=Math.sqrt(me.vr+op.vr)||1;const m0=(NOW[ME]||0)+me.tot-(NOW[OPP]||0)-op.tot;
  const myLeft=Math.max(0,R.lim-ACQ),opAcq=(R.teams.find(t=>t[0]==OPP)||[])[5]||0,opLeft=Math.max(0,R.lim-opAcq);
  const mp=myLeft?plan(d,Math.min(myLeft,3),spots):{cur:me.tot,base:me.tot,moves:[]};
- const opSp=new Set(team(OPP).filter(p=>p.i!='O').sort((a,b)=>a.v-b.v).slice(0,2).map(p=>p.n));
- const opPlan=(()=>{const save=team;return opLeft?planFor(OPP,d,Math.min(opLeft,3),opSp):{cur:op.tot,base:op.tot,moves:[]}})();
- const mGain=mp.cur-mp.base,oGain=opPlan.cur-opPlan.base;const m1=m0+mGain-oGain;
+ /* win chance uses the same streaming assumptions for both teams (their two weakest healthy players, best free agents), so the two sides' odds always add up to 100% */
+ const defSp=t=>new Set(team(t).filter(p=>p.i!='O').sort((a,b)=>a.v-b.v||a.n.localeCompare(b.n)).slice(0,2).map(p=>p.n));
+ const opPlan=opLeft?planFor(OPP,d,Math.min(opLeft,3),defSp(OPP)):{cur:op.tot,base:op.tot,moves:[]};
+ const myAuto=myLeft?planFor(ME,d,Math.min(myLeft,3),defSp(ME)):{cur:0,base:0,moves:[]};
+ const mGain=mp.cur-mp.base,oGain=opPlan.cur-opPlan.base;const m1=m0+(myAuto.cur-myAuto.base)-oGain;
  const p0=Phi(m0/sd),p1=Phi(m1/sd);WINP=p1;
  let ca=NOW[ME]||0,cb=NOW[OPP]||0;const rows=d.map((x,i)=>{ca+=me.out[i].pts;cb+=op.out[i].pts;return `<tr><td>${dayLbl(x)}</td><td>${me.out[i].n}</td><td>${op.out[i].n}</td><td>${Math.round(ca)}</td><td>${Math.round(cb)}</td><td class="${ca>=cb?'up':'dn'}">${ca>=cb?'+':''}${Math.round(ca-cb)}</td></tr>`}).join('');
  el.innerHTML=`<h3>Matchup outlook vs ${esc(TEAMS[OPP])}</h3><div class="kpis" style="margin-bottom:12px"><div class="kpi"><small>Win chance</small><b class="${p1>=.5?'up':'dn'}">${Math.round(p1*100)}%</b><span>if both of you stream well</span></div><div class="kpi"><small>Win chance, no moves</small><b>${Math.round(p0*100)}%</b><span>rosters as they are</span></div><div class="kpi"><small>Their pickups left</small><b>${opLeft}</b><span>${opAcq} of ${R.lim} used</span></div><div class="kpi"><small>Their best streams</small><b>${oGain>0?'+'+Math.round(oGain):'0'}</b><span>points they can add</span></div></div>
