@@ -287,7 +287,7 @@ th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var
 <div class="tabs" id="mkTeams" role="group" aria-label="Trade partner"></div>
 <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)" id="mkGrid">
 <div style="display:grid;gap:16px;align-content:start"><div class="card"><h3 id="wantH">Players you want</h3><div id="want"></div><p class="note">Every ticked player comes back to you in each deal.</p></div><div class="card"><h3>Players you want to move</h3><div id="shop"></div><p class="note">Every ticked player goes out in each deal. Leave both lists unticked to see the best deals with anyone.</p></div></div>
-<div class="card"><h3 id="mkH">Suggested deals</h3><div id="mkOut"></div></div>
+<div class="card"><h3 id="mkH">Suggested deals</h3><div class="tabs" id="mkF" style="margin:-2px 0 12px"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="win" aria-pressed="false">Wins only</button><button type="button" data-f="even" aria-pressed="false">Even only</button></div><div id="mkOut"></div></div>
 </div>
 </section>
 
@@ -612,25 +612,25 @@ if(c.pw.d<0)return;
  if(c.lab!='You win'&&give.some(p=>myTop.includes(p.n)&&!shopSet.has(p.n)))return;
  ideas.push({give,get,me:c.m,c,them:tg})};
 const theirsAll=team(tid).filter(p=>p.f>0);const wanted=theirsAll.filter(p=>wantSet.has(p.n));
-const gets=[];if(wanted.length){gets.push(wanted);if(wanted.length<3)theirs.filter(p=>!wantSet.has(p.n)).forEach(p=>gets.push(wanted.concat(p)))}else for(let i=0;i<theirs.length;i++){gets.push([theirs[i]]);for(let j=i+1;j<theirs.length;j++){gets.push([theirs[i],theirs[j]]);if(shopSet.size)for(let k=j+1;k<theirs.length;k++)gets.push([theirs[i],theirs[j],theirs[k]])}}
+const gets=[];if(wanted.length){gets.push(wanted);if(wanted.length<3)theirs.filter(p=>!wantSet.has(p.n)).forEach(p=>gets.push(wanted.concat(p)))}else for(let i=0;i<theirs.length;i++){gets.push([theirs[i]]);for(let j=i+1;j<theirs.length;j++){gets.push([theirs[i],theirs[j]]);for(let k=j+1;k<theirs.length;k++)gets.push([theirs[i],theirs[j],theirs[k]])}}
 if(shopSet.size){/* every ticked player has to be in the deal; one extra of yours can be added if it helps */
  const base=roster.filter(p=>shopSet.has(p.n)),extra=mine.filter(p=>!shopSet.has(p.n));
  const gives=[base];if(base.length<3)extra.forEach(p=>gives.push(base.concat(p)));
  for(const g of gives)for(const r of gets)if(r.length<=g.length+1)tryDeal(g,r)}
 else{for(const r of gets){if(r.length<=2){for(const a of mine)tryDeal([a],r)}
- for(let a=0;a<mine.length;a++){for(let b=a+1;b<mine.length;b++){tryDeal([mine[a],mine[b]],r);if(r.length>=2&&wantSet.size)for(let c=b+1;c<mine.length;c++)tryDeal([mine[a],mine[b],mine[c]],r)}}}}
+ for(let a=0;a<mine.length;a++){for(let b=a+1;b<mine.length;b++){tryDeal([mine[a],mine[b]],r);if(r.length>=2)for(let c=b+1;c<mine.length;c++)tryDeal([mine[a],mine[b],mine[c]],r)}}}}
 const need=[...shopSet],wnt=[...wantSet];const pool=ideas.filter(t=>need.every(n=>t.give.some(p=>p.n==n))&&wnt.every(n=>t.get.some(p=>p.n==n)));
 const key=a=>a.map(p=>p.n).sort().join('+');const have=new Map(ideas.map(t=>[key(t.give)+'|'+key(t.get),t.me]));
 /* drop a deal if a smaller version of it is just as good for you */
 const hv=k=>have.has(k)?have.get(k):-1e9;const dom=t=>(t.give.length>1&&t.give.some(x=>hv(key(t.give.filter(y=>y!==x))+'|'+key(t.get))>=t.me-20))||(t.get.length>1&&t.get.some(x=>hv(key(t.give)+'|'+key(t.get.filter(y=>y!==x)))>=t.me-20));
 const exact=t=>wnt.length&&t.get.length==wnt.length?1:0;const clean=pool.filter(t=>!dom(t)).sort((a,b)=>exact(b)-exact(a)||b.me-a.me);
-const cnt={},out=clean.filter(t=>{const g=key(t.give);cnt[g]=(cnt[g]||0)+1;return cnt[g]<=(shopSet.size?8:3)});
+const cnt={},out=clean.filter(t=>{const g=key(t.give);cnt[g]=(cnt[g]||0)+1;return cnt[g]<=(shopSet.size?8:5)});
 const top5=team(ME).filter(p=>p.i!='O').sort((a,b)=>b.v-a.v).slice(0,5).map(p=>p.n);
 const wins=out.filter(t=>t.c.lab=='You win'),evens=out.filter(t=>t.c.lab!='You win').sort((a,b)=>b.me-a.me);
-return wins.slice(0,20).concat(evens.slice(0,10))}
+return wins.slice(0,40).concat(evens.slice(0,30))}
 
 /* trade finder */
-let want=new Set(),wantT=null;
+let want=new Set(),wantT=null,mkF='all';
 function renderMake(){$('mkTeams').innerHTML=OTH.map(i=>`<button aria-pressed="${i==mkTeam}" data-t="${i}">${esc(TEAMS[i])}</button>`).join('');
 $('mkTeams').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{mkTeam=+b.dataset.t;renderMake();renderTrade()}));
 $('shop').innerHTML=team(ME).filter(p=>p.f>0).sort((a,b)=>a.ros-b.ros).map(p=>`<label class="ck"><input type="checkbox" data-n="${esc(p.n)}" ${shop.has(p.n)?'checked':''}><span><span class="nm">${esc(p.n)}</span>${pills(p)}</span></label>`).join('');
@@ -640,7 +640,8 @@ if(wantT!==mkTeam){want=new Set();wantT=mkTeam}
 $('wantH').textContent='Players you want from '+TEAMS[mkTeam];
 $('want').innerHTML=team(mkTeam).filter(p=>p.f>0).sort((a,b)=>b.v-a.v).map(p=>`<label class="ck"><input type="checkbox" data-n="${esc(p.n)}" ${want.has(p.n)?'checked':''}><span><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${p.i=='O'?'out':fmt(p.v)+' a game'} · plays ${pct(p.da)}</span></span></label>`).join('');
 $('want').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{c.checked?want.add(c.dataset.n):want.delete(c.dataset.n);renderMake()}));
-const topL=findDeals(mkTeam,shop,want);
+const allL=findDeals(mkTeam,shop,want);const topL=allL.filter(t=>mkF=='all'||(mkF=='win'?t.c.lab=='You win':t.c.lab!='You win'));
+$('mkF').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.f==mkF);b.textContent={all:'All',win:'Wins only',even:'Even only'}[b.dataset.f]+' ('+allL.filter(t=>b.dataset.f=='all'||(b.dataset.f=='win'?t.c.lab=='You win':t.c.lab!='You win')).length+')';b.onclick=()=>{mkF=b.dataset.f;renderMake()}});
 const L=p=>esc(p.n.split(' ').slice(-1)[0])+' ('+fmt(p.f)+' avg, '+fmt(p.f15)+' last 15'+(p.pj?', proj '+fmt(p.pj):'')+')';
 const yes=t=>`their starting lineup improves on the numbers they check (season average, last 15, ESPN projection)${t.give.length>t.get.length?', and they get the best player in the deal':t.get.length>t.give.length?', and they free a roster spot':''}.`;
 const nm=a=>a.map(p=>`<span class="nm">${esc(p.n)}</span>${pills(p)}`).join(' + ');
