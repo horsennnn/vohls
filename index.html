@@ -439,6 +439,13 @@ const LR={};LENS.forEach(([k,,fn,hx])=>{P.forEach(p=>{const v=fn(p)*(k=='model'|
  const f=P.filter(p=>p.own<=0&&!p.i).map(p=>p['v_'+k]).sort((a,b)=>b-a).slice(0,10);const rp=(f.length?f.reduce((s,v)=>s+v,0)/f.length:28)*1.1;LR[k]=rp;
  P.forEach(p=>{const v=p['v_'+k],d=Math.pow(p.da,hx);p['e_'+k]=d*v+(1-d)*rp-Math.max(0,0.8-d)*0.4*v})});
 const med=a=>{const s=a.slice().sort((x,y)=>x-y),n=s.length;return n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2};
+/* power-rankings strength: best 10 players (expected games missed included). An open roster spot gets the best free agent still out there. */
+const ord=n=>n+(n==1?'st':n==2?'nd':n==3?'rd':'th');const pwr=r=>r.map(p=>p.eff).sort((a,b)=>b-a).slice(0,10).reduce((s,v)=>s+v,0);
+const pwFill=(before,after)=>{const open=Math.max(0,before.length-after.length);if(!open)return after;const fa=P.filter(p=>p.own==0&&!p.i).sort((a,b)=>b.eff-a.eff).slice(0,open);return after.concat(fa)};
+function powerCheck(roster,give,get){const me=roster[0]&&roster[0].own,pt=(get[0]||give[0]||{}).own;const after=pwFill(roster,roster.filter(p=>!give.includes(p)).concat(get));
+ const b=pwr(roster),a=pwr(after);const rk=(id,val,partnerVal)=>{const vals=R.teams.map(t=>t[0]).map(i=>i==id?val:i==pt?partnerVal:pwr(team(i)));return 1+vals.filter(v=>v>val+1e-9).length};
+ const pB=pwr(team(pt)),pA=pwr(pwFill(team(pt),team(pt).filter(p=>!get.includes(p)).concat(give)));
+ return {b,a,d:a-b,rb:rk(me,b,pB),ra:rk(me,a,pA),filled:after.length>roster.length-give.length+get.length}}
 function consensus(roster,give,get){const after=roster.filter(p=>!give.includes(p)).concat(get);
  const ds=LENS.map(([k])=>(strengthBy(after,'e_'+k,LR[k])-strengthBy(roster,'e_'+k,LR[k]))*GL);
  const m=med(ds),lo=Math.min(...ds),hi=Math.max(...ds),pos=ds.filter(d=>d>0).length,neg=ds.filter(d=>d<0).length;let lab,cls;
@@ -448,7 +455,11 @@ function consensus(roster,give,get){const after=roster.filter(p=>!give.includes(
  else if(m>=25&&pos>=4){lab='Even, slight edge to you';cls='mut'}
  else if(m<=-25&&neg>=4){lab='Even, slight edge to them';cls='mut'}
  else{lab='Even';cls='mut'}
- return {ds,m,lo,hi,lab,cls,wins:pos,pos,swing:hi-lo}}
+ /* if the deal makes your power-rankings strength drop, it is not called a good trade */
+ const pw=powerCheck(roster,give,get);
+ if(pw.d<-0.5&&(lab.startsWith('You win')||lab.startsWith('Even')||lab.includes('leans you'))){lab='Your team gets weaker';cls='dn'}
+ else if(pw.d<0.5&&lab=='You win'){lab='Even, slight edge to you';cls='mut'}
+ return {ds,m,lo,hi,lab,cls,wins:pos,pos,swing:hi-lo,pw}}
 const consFor=(tid,give,get)=>consensus(team(tid),give,get);
 const pills=p=>(p.i?`<span class="pill p${p.i}">${p.i=='O'?'OUT':'DTD'}</span>`:'')+(p.own==-1?`<span class="pill pW">WAIVERS${p.wvDay!=null?' TILL '+(typeof dayLbl=='function'?dayLbl(p.wvDay).split(' ')[0].toUpperCase():''):''}</span>`:'')+(p.risk?'<span class="pill pR">INJURY RISK</span>':'');
 /* back-to-backs: older players often rest the second night */
@@ -562,14 +573,15 @@ $('taA').addEventListener('change',e=>{taA=+e.target.value;renderTrade()});$('ta
 const picked=id=>[...$(id).querySelectorAll('input:checked')].map(c=>P.find(p=>p.n==c.value));
 function analyze(){const g=picked('tGive'),r=picked('tGet'),o=$('tOut');if(!g.length||!r.length){o.innerHTML='<span class="mut">Tick players on both sides.</span>';return}
 const A=taA,B=mkTeam,cA=consFor(A,g,r),cB=consFor(B,r,g),dA=cA.m,dB=cB.m;const nm=i=>i==ME?'You':esc(TEAMS[i]);
-const flip=l=>l.replace('You win',nm(A)+(A==ME?' win':' wins')).replace('You lose',nm(B)+(B==ME?' win':' wins')).replace('leans you','leans '+(A==ME?'you':nm(A))).replace('leans them','leans '+(B==ME?'you':nm(B))).replace('slight edge to you','slight edge to '+(A==ME?'you':nm(A))).replace('slight edge to them','slight edge to '+(B==ME?'you':nm(B)));
-const head1=flip(cA.lab);const cls=cA.cls=='warn'?'warn':cA.lab=='You win'?(A==ME||B!=ME?'up':'dn'):cA.lab=='You lose'?(B==ME?'up':A==ME?'dn':'up'):'mut';
+const flip=l=>l.replace('Your team gets weaker',(A==ME?'Your team':nm(A))+' gets weaker').replace('You win',nm(A)+(A==ME?' win':' wins')).replace('You lose',nm(B)+(B==ME?' win':' wins')).replace('leans you','leans '+(A==ME?'you':nm(A))).replace('leans them','leans '+(B==ME?'you':nm(B))).replace('slight edge to you','slight edge to '+(A==ME?'you':nm(A))).replace('slight edge to them','slight edge to '+(B==ME?'you':nm(B)));
+const head1=flip(cA.lab);const cls=cA.lab=='Your team gets weaker'?'dn':cA.cls=='warn'?'warn':cA.lab=='You win'?(A==ME||B!=ME?'up':'dn'):cA.lab=='You lose'?(B==ME?'up':A==ME?'dn':'up'):'mut';
 const side=(id,c)=>`<div><div class="big ${c.m>=60?'up':c.m<=-60?'dn':'mut'}" style="font-size:24px">${c.m>=0?'+':''}${Math.round(c.m)}</div><div class="mut" style="font-size:13px">${nm(id)} · rest-of-season points<br>range ${c.lo>=0?'+':''}${Math.round(c.lo)} to ${c.hi>=0?'+':''}${Math.round(c.hi)}</div></div>`;
 const acc=A==ME?`<p class="why">${theirGain(B,g,r)>=0.5?'They would likely accept: ':'They likely say no: '}judged on what most managers look at (season average, last 15, ESPN projection).</p>`:'';
 const lensT=`<div class="scroll" style="margin-top:12px"><table class="lens"><thead><tr><th>Way of valuing players</th><th>${nm(A)}</th><th>${nm(B)}</th></tr></thead><tbody>${LENS.map(([k,l],ix)=>`<tr><td>${l}</td><td class="${cA.ds[ix]>=15?'up':cA.ds[ix]<=-15?'dn':'mut'}">${cA.ds[ix]>=0?'+':''}${Math.round(cA.ds[ix])}</td><td class="${cB.ds[ix]>=15?'up':cB.ds[ix]<=-15?'dn':'mut'}">${cB.ds[ix]>=0?'+':''}${Math.round(cB.ds[ix])}</td></tr>`).join('')}</tbody></table></div>`;
 const row=p=>`<tr><td><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${esc(p.t)} · age ${p.age||'?'}</span></td><td><b>${p.i=='O'?'out':fmt(p.v)}</b></td><td>${fmt(p.f)}</td><td class="${p.f15>p.f+3?'up':p.f15&&p.f15<p.f-3?'dn':''}">${p.f15?fmt(p.f15):'–'}</td><td>${p.pj?fmt(p.pj):'–'}</td><td class="${p.r27<.8?'dn':''}">${pct(p.r27)}</td><td class="${p.r26!=null&&p.r26<.75?'dn':''}">${p.r26==null?'rookie':pct(p.r26)}</td><td>${Math.round(p.left*p.da)}</td><td>${p.ceil>p.v+2.5?fmt(p.ceil):'–'}</td></tr>`;
 const hd='<thead><tr><th>Player</th><th>Value</th><th>Season</th><th>Last 15</th><th>ESPN proj</th><th>Games this yr</th><th>Last yr</th><th>Exp. games left</th><th>Upside</th></tr></thead>';
 o.innerHTML=`<div class="big ${cls}">${head1}</div><div class="grid" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))">${side(A,cA)}${side(B,cB)}</div>${acc}
+${(()=>{const pl=(id,c)=>`<b>${nm(id)}</b>: strength ${Math.round(c.pw.b)} → ${Math.round(c.pw.a)} (<span class="${c.pw.d>=0.5?'up':c.pw.d<=-0.5?'dn':'mut'}">${c.pw.d>=0?'+':''}${c.pw.d.toFixed(1)}</span>), ${c.pw.rb==c.pw.ra?'stays '+ord(c.pw.ra):ord(c.pw.rb)+' → '+ord(c.pw.ra)}${c.pw.filled?', counting the best free agent in the open roster spot':''}`;return `<p class="why" style="margin-top:10px">Power rankings after the deal. ${pl(A,cA)}. ${pl(B,cB)}. A deal that lowers your strength is never called a good trade.</p>`})()}
 <p class="why" style="margin-top:10px">The deal is scored six separate ways, from the full model to ESPN's projection to an injury-pessimistic view. Each way looks at the whole lineup after the deal: who starts, games each player is expected to miss (filled by streamers), and what an open roster spot is worth. "Win" means a clear gain on the middle score and no real loss under any of the six. "Even" means every one of them lands within 60 points. If the six disagree, it says Uncertain rather than guess.</p>${lensT}
 <h3 style="margin-top:16px">${nm(A)} ${A==ME?'get':'gets'}</h3><div class="scroll"><table>${hd}<tbody>${r.map(row).join('')}</tbody></table></div>
 <h3 style="margin-top:16px">${nm(B)} ${B==ME?'get':'gets'}</h3><div class="scroll"><table>${hd}<tbody>${g.map(row).join('')}</tbody></table></div>`}
@@ -594,6 +606,7 @@ const ideas=[];const tryDeal=(give,get)=>{
  if(give.some(p=>myTop.includes(p.n)&&!shopSet.has(p.n))&&d<100)return;
  const c=consensus(roster,give,get);
  /* wins, or genuinely even deals: every one of the six scores within 60 points of level and at least half of them in your favour */
+if(c.pw.d<0)return;
  if(!(c.lab=='You win'||((c.lab=='Even, slight edge to you'||c.lab=='Even')&&c.m>=0&&c.lo>-120&&c.pos>=4)))return;
  /* moving one of your best two only makes sense for a real gain */
  if(c.lab!='You win'&&give.some(p=>myTop.includes(p.n)&&!shopSet.has(p.n)))return;
@@ -631,7 +644,7 @@ const topL=findDeals(mkTeam,shop,want);
 const L=p=>esc(p.n.split(' ').slice(-1)[0])+' ('+fmt(p.f)+' avg, '+fmt(p.f15)+' last 15'+(p.pj?', proj '+fmt(p.pj):'')+')';
 const yes=t=>`their starting lineup improves on the numbers they check (season average, last 15, ESPN projection)${t.give.length>t.get.length?', and they get the best player in the deal':t.get.length>t.give.length?', and they free a roster spot':''}.`;
 const nm=a=>a.map(p=>`<span class="nm">${esc(p.n)}</span>${pills(p)}`).join(' + ');
-$('mkOut').innerHTML=topL.length?topL.map((t,ix)=>`<div class="item" data-ix="${ix}" style="cursor:pointer" tabindex="0" role="button" aria-label="Open this deal in the trade analyzer"><div class="row2"><div><span class="mut">You give</span> ${nm(t.give)}<br><span class="mut">You get</span> ${nm(t.get)}<div class="why">Why they'd say yes: ${yes(t)}<br>For you: ${t.get.map(p=>esc(p.n.split(' ').slice(-1)[0])+': '+esc(why(p))).join('; ')}</div></div><div style="text-align:right"><span class="gain ${t.c.cls}">${t.c.lab}</span><div class="mut" style="font-size:12px">+${Math.round(t.c.m)} pts · wins ${t.c.wins} of ${LENS.length} ways</div><div class="mut" style="font-size:12px">worst case ${t.c.lo>=0?'+':''}${Math.round(t.c.lo)} · Analyze →</div></div></div></div>`).join(''):`<p class="mut">No deals with ${esc(TEAMS[mkTeam])}${shop.size||want.size?' that include every player you ticked':''} are clear wins that they'd also accept right now.${shop.size||want.size?' Try unticking one, or let the finder pick what you give by leaving that list empty.':''} No deal is better than a bad deal.</p>`;
+$('mkOut').innerHTML=topL.length?topL.map((t,ix)=>`<div class="item" data-ix="${ix}" style="cursor:pointer" tabindex="0" role="button" aria-label="Open this deal in the trade analyzer"><div class="row2"><div><span class="mut">You give</span> ${nm(t.give)}<br><span class="mut">You get</span> ${nm(t.get)}<div class="why">Why they'd say yes: ${yes(t)}<br>For you: ${t.get.map(p=>esc(p.n.split(' ').slice(-1)[0])+': '+esc(why(p))).join('; ')}</div></div><div style="text-align:right"><span class="gain ${t.c.cls}">${t.c.lab}</span><div class="mut" style="font-size:12px">+${Math.round(t.c.m)} pts · wins ${t.c.wins} of ${LENS.length} ways</div><div class="mut" style="font-size:12px">worst case ${t.c.lo>=0?'+':''}${Math.round(t.c.lo)}</div><div class="mut" style="font-size:12px">power ${t.c.pw.d>=0?'+':''}${t.c.pw.d.toFixed(1)} · ${t.c.pw.rb==t.c.pw.ra?'stays '+ord(t.c.pw.ra):ord(t.c.pw.rb)+' → '+ord(t.c.pw.ra)} · Analyze →</div></div></div></div>`).join(''):`<p class="mut">No deals with ${esc(TEAMS[mkTeam])}${shop.size||want.size?' that include every player you ticked':''} are clear wins that they'd also accept right now.${shop.size||want.size?' Try unticking one, or let the finder pick what you give by leaving that list empty.':''} No deal is better than a bad deal.</p>`;
 $('mkOut').querySelectorAll('[data-ix]').forEach(el=>{const go=()=>{const t=topL[+el.dataset.ix];if(taA!=ME){taA=ME;renderTrade()}$('tGive').querySelectorAll('input').forEach(c=>c.checked=t.give.some(p=>p.n==c.value));$('tGet').querySelectorAll('input').forEach(c=>c.checked=t.get.some(p=>p.n==c.value));analyze();location.hash='trade';scrollTo(0,0)};el.addEventListener('click',go);el.addEventListener('keydown',ev=>{if(ev.key=='Enter'||ev.key==' '){ev.preventDefault();go()}})})}
 
 /* teams */
