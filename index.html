@@ -350,7 +350,7 @@ $('updUse').addEventListener('click',()=>use($('updTa').value));
 </script>
 <script>
 (async()=>{
-let R=await (await fetch('data.json',{cache:'no-store'})).json();
+let R=await (await fetch('data.json?t='+Date.now(),{cache:'no-store'})).json();
 try{const L=JSON.parse(localStorage.getItem('hl-data')||'null');if(L&&L.gen>R.gen&&L.league===R.league)R=L}catch(e){}
 window.__hlGen=R.gen;window.__hlLeague=R.league;
 /* another device may have pasted something newer */

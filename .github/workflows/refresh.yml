@@ -26,11 +26,12 @@ jobs:
           git config user.email "vohls-bot@users.noreply.github.com"
           end=$((SECONDS+3000))
           while :; do
+            git fetch -q origin main && git reset -q --hard origin/main
             if python3 pull.py data.json; then
               git add data.json
               if ! git diff --cached --quiet; then
                 git commit -q -m "Refresh league data"
-                git pull -q --rebase origin main && git push -q || echo "push failed, will retry next round"
+                git push -q origin HEAD:main || echo "push failed, will retry next round"
               fi
             fi
             [ $((SECONDS+330)) -lt $end ] || break
