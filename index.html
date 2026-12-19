@@ -476,7 +476,7 @@ $('spots').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>
 $('sWeek').innerHTML=WEEKS.map((w,i)=>w.length?`<option value="${i}">${i==0?'This week':i==1?'Next week':'Week after'} · ${dayLbl(w[0])} – ${dayLbl(w[w.length-1])}</option>`:'').join('');
 function simW(ent,days){let tot=0;days.forEach(d=>{const c=ent.filter(e=>d>=e.from&&d<=e.to&&plays(e.p,d)).map(e=>({p:e.p,v:gameVal(e.p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);tot+=lineup(c).tot});return tot}
 function plan(days,n,sp){const F=days[0],Lst=days[days.length-1];
-const cand=freeA().filter(p=>!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,45);
+const cand=freeA().filter(p=>!p.i&&p.v>=Math.max(23,RPL*0.72)&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,45);
 let ent=team(ME).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
 for(let k=0;k<n;k++){let best=null;
  for(const e of ent){if(!e.cut||e.to<F)continue;
@@ -489,8 +489,8 @@ moves.sort((a,b)=>a.day-b.day);return{base,cur,moves,ent,F}}
 /* every good pickup for each remaining day, so you're never stuck with one name */
 function options(days){const F=days[0];const mine=team(ME).filter(p=>spots.has(p.n));const rest=(p,d)=>days.filter(x=>x>=d&&plays(p,x)).reduce((s,x)=>s+gameVal(p,x),0);
  return days.filter(d=>d>=F).map(d=>{const low=mine.map(p=>({p,pts:rest(p,d)})).sort((a,b)=>a.pts-b.pts)[0];
-  const list=freeA().filter(p=>!p.i&&plays(p,d)&&(p.own!=-1||d>=(p.wvDay??F+1))).map(p=>({p,g:days.filter(x=>x>=d&&plays(p,x)).length,pts:rest(p,d)})).sort((a,b)=>b.pts-a.pts).slice(0,6);
-  return `<div class="card" style="margin-top:14px"><h3>Best pickups for ${dayLbl(d)}${d==F?' (today)':''}</h3>${list.map(x=>`<div class="item"><div class="row2"><div><span class="nm">${esc(x.p.n)}</span>${pills(x.p)} <span class="mut">${esc(x.p.t)} · ${esc(x.p.p)}</span><div class="chips" style="margin-top:6px">${days.filter(y=>y>=d).map(y=>chip(x.p,y)).join('')}</div><div class="why">${x.g} game${x.g==1?'':'s'} from ${dayLbl(d)} to Sunday · value ${fmt(x.p.v)}${x.p.own==-1?' · waiver claim':' · free agent, add right away'}${low?` · vs ${esc(low.p.n)} ${x.pts-low.pts>=0?'+':''}${Math.round(x.pts-low.pts)}`:''}</div></div><span class="gain ${x.pts-(low?low.pts:0)>0?'':'mut'}">${Math.round(x.pts)}</span></div></div>`).join('')||'<p class="mut">Nobody worth adding plays that day.</p>'}</div>`}).join('')}
+  const nx=WEEKS[(WEEKS.indexOf(days)+1)]||[];const list=freeA().filter(p=>!p.i&&p.v>=Math.max(23,RPL*0.72)&&plays(p,d)&&(p.own!=-1||d>=(p.wvDay??F+1))).map(p=>({p,g:days.filter(x=>x>=d&&plays(p,x)).length,pts:rest(p,d),nw:nx.filter(x=>plays(p,x)).length})).sort((a,b)=>(b.pts+0.12*b.p.v*b.nw)-(a.pts+0.12*a.p.v*a.nw)).slice(0,6);
+  return `<div class="card" style="margin-top:14px"><h3>Best pickups for ${dayLbl(d)}${d==F?' (today)':''}</h3>${list.map(x=>`<div class="item"><div class="row2"><div><span class="nm">${esc(x.p.n)}</span>${pills(x.p)} <span class="mut">${esc(x.p.t)} · ${esc(x.p.p)}</span><div class="chips" style="margin-top:6px">${days.filter(y=>y>=d).map(y=>chip(x.p,y)).join('')}</div><div class="why">${x.g} game${x.g==1?'':'s'} from ${dayLbl(d)} to Sunday · value ${fmt(x.p.v)} · ${x.nw} next week${x.p.own==-1?' · waiver claim':' · free agent, add right away'}${low?` · vs ${esc(low.p.n)} ${x.pts-low.pts>=0?'+':''}${Math.round(x.pts-low.pts)}`:''}</div></div><span class="gain ${x.pts-(low?low.pts:0)>0?'':'mut'}">${Math.round(x.pts)}</span></div></div>`).join('')||'<p class="mut">Nobody worth adding plays that day.</p>'}</div>`}).join('')}
 function optimize(){const days=WEEKS[+$('sWeek').value],n=+$('sMoves').value,o=$('sOut');
 if(!team(ME).some(p=>spots.has(p.n))){o.innerHTML='<p class="mut">Tick at least one streaming spot.</p>';return}
 const {base,cur,moves,ent,F}=plan(days,n,spots);
