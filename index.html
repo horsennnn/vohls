@@ -357,7 +357,8 @@ const fmt=x=>(Math.round(x*10)/10).toFixed(1),pct=x=>Math.round(x*100)+'%',num=x
 $('hName').textContent=TEAMS[ME];
 if(Date.now()-R.gen>3*36e5)$('updBtn').classList.add('stale');
 $('hMeta').textContent=`${R.league} · H2H points · ${REC[ME][0]}–${REC[ME][1]} · updated ${new Date(R.gen).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
-$('sMe').textContent=NOW[ME]??'–';$('sOp').textContent=OPP?NOW[OPP]:'–';$('sOpN').textContent=OPP?TEAMS[OPP]:'Bye';$('opName').textContent=OPP?TEAMS[OPP]:'Bye week';
+const LIVE={};(R.live||[]).forEach(([a,x,b,y])=>{LIVE[a]=x;if(b)LIVE[b]=y});const SC=t=>LIVE[t]??NOW[t];
+$('sMe').textContent=SC(ME)??'–';$('sOp').textContent=OPP?SC(OPP):'–';$('sOpN').textContent=OPP?TEAMS[OPP]:'Bye';$('opName').textContent=OPP?TEAMS[OPP]:'Bye week';
 
 const D={};R.def.split('\n').forEach(l=>{const a=l.split('|');D[a[0]]={pa:+a[1],gp:+a[2]}});
 const LGA=Object.values(D).reduce((s,x)=>s+x.pa,0)/Object.keys(D).length;
