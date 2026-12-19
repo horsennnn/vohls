@@ -144,7 +144,7 @@ def main():
            'teams': [[t['id'], t['name'], t['record']['overall']['wins'], t['record']['overall']['losses'], round(t['record']['overall']['pointsFor']), tx(t)] for t in lg['teams']],
            'weeks': {'map': mp, 'cur': (mp.get(str(cmp)) or [cmp])[0], 'monday': today - mid.weekday(),
                      'po': sorted({m['matchupPeriodId'] for m in lg['schedule'] if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'})},
-           'news': '\n'.join(nw), 'cur': cur, 'live': live, 'mu': mu, 'acq': tx(meT), 'lim': 7,
+           'news': '\n'.join(nw), 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
            'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
            'rows': '\n'.join(rows), 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud'}
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30

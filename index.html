@@ -373,8 +373,9 @@ const chip=(p,d)=>{const g=G[p.t]&&G[p.t][d];if(!g)return '';const f=oppF(p,d);c
 /* model */
 const P=R.rows.split('\n').map(l=>{const a=l.split('|');return{n:a[0],t:a[1],p:a[2],i:a[3],f:num(a[4]),f7:num(a[5]),f15:num(a[6]),f30:num(a[7]),m:num(a[8]),m7:num(a[9]),gp:num(a[10]),own:+a[11],age:num(a[12]),a26:num(a[14]),g26:num(a[15]),pj:num(a[16]),...(()=>{const sp=x=>{const[q,v]=(x||'').split('/');return[num(q),num(v)]};const[fg,fga]=sp(a[17]),[fg15,fga15]=sp(a[18]),[fg26,fga26]=sp(a[19]);return{fg,fga,fg15,fga15,fg26,fga26}})()}});
 P.forEach(p=>{if(p.g26<20)p.a26=0;
-{const w1=p.fga*p.gp,w2=p.g26>=20?p.fga26*p.g26:0;p.fgN=w1+w2>0?(p.fg*w1+p.fg26*w2)/(w1+w2):0;p.fgD=p.fg15&&p.fgN?p.fg15-p.fgN:0;p.volOK=p.fga15>=p.fga*0.85}p.ppm=p.m>0?p.f/p.m:0;p.role=p.ppm&&p.m7>0?p.ppm*p.m7:0;
-p.pjc=p.pj?Math.min(p.pj,Math.max(p.f,p.f30,p.f15,p.a26)+3):0;const parts=[[p.pjc,.25],[p.f,.2],[p.role,.15],[p.a26,.15],[p.f30,.15],[p.f15,.1]].filter(([v])=>v>0);const w=parts.reduce((s,[,k])=>s+k,0);
+{const w1=p.fga*p.gp,w2=p.g26>=20?p.fga26*p.g26:0;p.fgN=w1+w2>0?(p.fg*w1+p.fg26*w2)/(w1+w2):0;p.fgD=p.fg15&&p.fgN?p.fg15-p.fgN:0;p.volOK=p.fga15>=p.fga*0.85}p.ppm=p.m>0?p.f/p.m:0;/* a hurt player's last week (early exits, rest nights) isn't his role: use season minutes for him */p.role=p.ppm&&p.m7>0?p.ppm*(p.i?Math.max(p.m7,p.m):p.m7):0;
+p.pjc=p.pj?Math.min(p.pj,Math.max(p.f,p.f30,p.f15,p.a26)+3):0;/* few games this season (back from injury): lean more on last season; injured now: lean less on the last 15 days */
+const small=p.gp<12&&p.g26>=20;const parts=[[p.pjc,.25],[p.f,small?.12:.2],[p.role,.15],[p.a26,small?.3:.15],[p.f30,small?.1:.15],[p.f15,p.i?.05:.1]].filter(([v])=>v>0);const w=parts.reduce((s,[,k])=>s+k,0);
 p.pg=w?parts.reduce((s,[v,k])=>s+v*k,0)/w:0;p.ceil=Math.max(p.f,p.pj,p.a26,p.role,p.f15);
 p.ageF=!p.age?1:p.age>=36?0.95:p.age>=34?0.97:1;p.v=p.pg*p.ageF;
 const tg=D[p.t]?D[p.t].gp:27;p.r27=Math.min(1,p.gp/Math.max(tg,1));p.r26=p.g26?Math.min(1,p.g26/82):null;
@@ -414,6 +415,8 @@ const theirGain=(tid,give,get)=>{const r=team(tid),after=r.filter(p=>!get.includ
 const dealDelta=(roster,give,get)=>{const after=roster.filter(p=>!give.includes(p)).concat(get);return (strength(after)-strength(roster))*GL};
 const deltaFor=(tid,give,get)=>dealDelta(team(tid),give,get);
 const verdict=d=>d>=60?['You win','up']:d>=25?['Even, slight edge to you','mut']:d>-60?['Even','mut']:['You lose','dn'];
+/* players on waivers can only be claimed; they join the day ESPN processes the claim */
+P.forEach(p=>{if(p.own==-1){const ms=R.wv&&R.wv[p.n];p.wvDay=ms?R.today+Math.max(0,Math.floor((ms-R.todayMs)/864e5)):R.today+1}});
 const team=id=>P.filter(p=>p.own==id),freeA=()=>P.filter(p=>p.own<=0);
 /* six independent ways to value a player; a deal only counts as a win if it wins under all of them */
 const LENS=[['model','Full model',p=>p.v,1],['espn','ESPN projection',p=>p.pjc||p.f||p.v,1],['season','This season',p=>p.f||p.v,1],['recent','Last 30 days',p=>p.f30||p.f||p.v,1],['twoyr','This + last season',p=>p.g26>=20&&p.gp>0?(p.f*p.gp+p.a26*p.g26)/(p.gp+p.g26):p.f||p.v,1],['health','Injury-pessimistic',p=>p.v,1.6]];
@@ -432,7 +435,7 @@ function consensus(roster,give,get){const after=roster.filter(p=>!give.includes(
  else{lab='Even';cls='mut'}
  return {ds,m,lo,hi,lab,cls,wins:pos,pos,swing:hi-lo}}
 const consFor=(tid,give,get)=>consensus(team(tid),give,get);
-const pills=p=>(p.i?`<span class="pill p${p.i}">${p.i=='O'?'OUT':'DTD'}</span>`:'')+(p.own==-1?'<span class="pill pW">WAIVERS</span>':'')+(p.risk?'<span class="pill pR">INJURY RISK</span>':'');
+const pills=p=>(p.i?`<span class="pill p${p.i}">${p.i=='O'?'OUT':'DTD'}</span>`:'')+(p.own==-1?`<span class="pill pW">WAIVERS${p.wvDay!=null?' TILL '+(typeof dayLbl=='function'?dayLbl(p.wvDay).split(' ')[0].toUpperCase():''):''}</span>`:'')+(p.risk?'<span class="pill pR">INJURY RISK</span>':'');
 /* back-to-backs: older players often rest the second night */
 const b2b=(p,d)=>plays(p,d)&&plays(p,d-1);
 /* players whose news says they sit back-to-backs (injury management) are counted out on the second night */
@@ -478,7 +481,7 @@ let ent=team(ME).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent
 for(let k=0;k<n;k++){let best=null;
  for(const e of ent){if(!e.cut||e.to<F)continue;
   for(const d of days){if(d<e.from||d>e.to)continue;
-   for(const add of cand){if(used.has(add.n))continue;const st=add.own==-1?d+1:d;if(st>Lst)continue;
+   for(const add of cand){if(used.has(add.n))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;
     const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);
     if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,st,ne}}}}
  if(!best)break;ent=best.ne;used.add(best.add.n);moves.push({day:best.d,drop:best.e.p,add:best.add,st:best.st,gain:best.t-cur});cur=best.t}
@@ -488,7 +491,7 @@ if(!team(ME).some(p=>spots.has(p.n))){o.innerHTML='<p class="mut">Tick at least 
 const {base,cur,moves,ent,F}=plan(days,n,spots);
 if(!moves.length){o.innerHTML=`<p class="mut">No add beats your streaming spots that week. Projected ${Math.round(base)} points.</p>`;return}
 o.innerHTML=`<div class="big up">+${Math.round(cur-base)}</div><div class="mut" style="margin-bottom:10px">projected points · ${Math.round(base)} → ${Math.round(cur)}</div>`+moves.map(m=>{const add=ent.find(e=>e.p===m.add);const g=days.filter(d=>d>=add.from&&d<=add.to&&plays(m.add,d));const boost=g.length?g.reduce((s,d)=>s+oppF(m.add,d),0)/g.length-1:0;
-return `<div class="item"><div class="row2"><div><div class="mut" style="font-size:12px;font-weight:600;margin-bottom:2px">${m.day==F?'Now (before '+dayLbl(m.day)+' games)':'Before '+dayLbl(m.day)+' games'}</div><span class="mut">Drop</span> <span class="nm">${esc(m.drop.n)}</span>${pills(m.drop)}<br><span class="mut">Add</span> <span class="nm">${esc(m.add.n)}</span>${pills(m.add)} <span class="mut">${esc(m.add.t)}</span><div class="chips" style="margin-top:6px">${g.map(d=>chip(m.add,d)).join('')}</div><div class="why">${g.length} game${g.length==1?'':'s'} for you · value ${fmt(m.add.v)} · matchups ${boost>=0?'+':''}${Math.round(boost*100)}% vs average${m.add.own==-1?' · waiver claim, counts from the next day':''}${!m.drop._s&&m.drop.ros>m.add.ros*1.2+20?' · <span class="dn">worth more than him long-term</span>':''}</div></div><span class="gain">+${Math.round(m.gain)}</span></div></div>`}).join('')+
+return `<div class="item"><div class="row2"><div><div class="mut" style="font-size:12px;font-weight:600;margin-bottom:2px">${m.day==F?'Now (before '+dayLbl(m.day)+' games)':'Before '+dayLbl(m.day)+' games'}</div><span class="mut">Drop</span> <span class="nm">${esc(m.drop.n)}</span>${pills(m.drop)}<br><span class="mut">Add</span> <span class="nm">${esc(m.add.n)}</span>${pills(m.add)} <span class="mut">${esc(m.add.t)}</span><div class="chips" style="margin-top:6px">${g.map(d=>chip(m.add,d)).join('')}</div><div class="why">${g.length} game${g.length==1?'':'s'} for you · value ${fmt(m.add.v)} · matchups ${boost>=0?'+':''}${Math.round(boost*100)}% vs average${m.add.own==-1?` · <b>waiver claim</b>: put the claim in now, he joins you ${dayLbl(m.add.wvDay)} if no one ahead of you claims him`:''}${!m.drop._s&&m.drop.ros>m.add.ros*1.2+20?' · <span class="dn">worth more than him long-term</span>':''}</div></div><span class="gain">+${Math.round(m.gain)}</span></div></div>`}).join('')+
 `<p class="note">Moves are listed in order. A player you add can be streamed out again later in the week. ESPN shows ${R.acq} of ${R.lim} pickups used this matchup. You make the moves on ESPN; this page changes nothing.</p>`}
 $('sWeek').addEventListener('change',()=>{renderSpots();optimize()});$('sMoves').addEventListener('change',optimize);
 
@@ -670,7 +673,7 @@ function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.inn
  <div class="scroll"><table><thead><tr><th>Day</th><th>Yours playing</th><th>Theirs playing</th><th>You (running)</th><th>Them (running)</th><th>Margin</th></tr></thead><tbody>${rows}</tbody></table></div>`}
 function planFor(tid,days,n,sp){const F=days[0],Lst=days[days.length-1];const cand=freeA().filter(p=>!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,30);
  let ent=team(tid).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
- for(let k=0;k<n;k++){let best=null;for(const e of ent){if(!e.cut||e.to<F)continue;for(const d of days){if(d<e.from||d>e.to)continue;for(const add of cand){if(used.has(add.n))continue;const st=add.own==-1?d+1:d;if(st>Lst)continue;const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,ne}}}}
+ for(let k=0;k<n;k++){let best=null;for(const e of ent){if(!e.cut||e.to<F)continue;for(const d of days){if(d<e.from||d>e.to)continue;for(const add of cand){if(used.has(add.n))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,ne}}}}
  if(!best)break;ent=best.ne;used.add(best.add.n);moves.push({day:best.d,add:best.add,drop:best.e.p});cur=best.t}return{base,cur,moves}}
 
 /* playoff planner */
