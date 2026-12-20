@@ -108,6 +108,21 @@ def main():
              str(ag[0]), str(ag[1]), r1(aa(l)), r1(((l or {}).get('stats') or {}).get('42') or 0), r1(aa(pr)), fgs(s0), fgs(s2), fgs(l)]
         if o > 0 or float(r[4] or 0) >= 15: rows.append('|'.join(r))
 
+    # a game in progress makes ESPN count a half-finished game in the averages, so values jump around until it ends.
+    # For players whose game is under way, keep their stats from before tip-off until the game is over.
+    live_teams = set()
+    for t in pro['settings']['proTeams']:
+        for g in (t.get('proGamesByScoringPeriod') or {}).get(str(today), []):
+            if g.get('date') and g['date'] <= now_ms < g['date'] + 4 * 3600e3 and not g.get('statsOfficial'):
+                live_teams.add(ab.get(t['id']))
+    prev_rows = {r.split('|')[0]: r.split('|') for r in (prev.get('rows') or '').split('\n') if r}
+    frozen = 0
+    for i, r in enumerate(rows):
+        a = r.split('|')
+        if a[1] in live_teams and a[0] in prev_rows:
+            b = prev_rows[a[0]]
+            for k in list(range(4, 11)) + [17, 18]: a[k] = b[k]
+            rows[i] = '|'.join(a); frozen += 1
     first = min((g['date'] for t in pro['settings']['proTeams'] for g in (t.get('proGamesByScoringPeriod') or {}).get(str(today), [])), default=None)
     sch = []
     for t in pro['settings']['proTeams']:
@@ -161,7 +176,7 @@ def main():
                      'po': sorted({m['matchupPeriodId'] for m in lg['schedule'] if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'})},
            'news': '\n'.join(nw), 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
            'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
-           'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud'}
+           'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud', 'live_teams': sorted(x for x in live_teams if x)}
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30
     json.dump(out, open(out_path, 'w'), separators=(',', ':'))
     print('ok', len(rows), 'players', 'live score', [c for c in live if ME in (c[0], c[2])])
