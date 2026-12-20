@@ -243,14 +243,14 @@ th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var
 </details></div></dialog>
 <main class="wrap">
 
-<section id="week"><div class="sh"><h2 id="weekH">This week</h2><p>Every remaining day of your matchup: players with games, empty lineup spots, and projected points. Each game is adjusted for the opponent's defense.</p></div>
+<section id="week"><div class="sh"><h2 id="weekH">This week</h2><p id="weekP">Every remaining day of your matchup: players with games, empty lineup spots, and projected points. Each game is adjusted for the opponent's defense.</p></div>
 <div class="kpis" id="kpis"></div>
 <div class="grid">
 <div class="card"><h3>You</h3><div class="days" id="myDays"></div></div>
 <div class="card"><h3 id="opName">Opponent</h3><div class="days" id="opDays"></div></div>
 </div>
 <div class="card" style="margin-top:16px" id="scout"></div>
-<div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))"><div class="card"><h3>Your schedule</h3><div class="scroll"><table id="myWeekT"></table></div></div><div class="card"><h3 id="opSchH">Their schedule</h3><div class="scroll"><table id="opWeekT"></table></div></div></div><p class="note">Green = soft defense (they give up more points), red = tough defense.</p>
+<div class="grid" style="margin-top:16px;grid-template-columns:1fr"><div class="card"><h3>Your schedule</h3><div class="scroll"><table id="myWeekT"></table></div></div><div class="card"><h3 id="opSchH">Their schedule</h3><div class="scroll"><table id="opWeekT"></table></div></div></div><p class="note">Green = soft defense (they give up more points), red = tough defense.</p>
 </section>
 
 <section id="next"><div class="sh"><h2>Do next</h2><p>Your to-do list, in order. It's rebuilt every time the data refreshes: streaming moves for the next game day, lineup checks, the best trade on the board, and what to plan for next week. Tick items off as you go.</p></div>
@@ -339,7 +339,7 @@ $('bmLink').href=BM;$('bmLink').addEventListener('click',e=>{e.preventDefault();
 $('bmCopy').addEventListener('click',async()=>{let ok=false;try{await navigator.clipboard.writeText(BM);ok=true}catch(e){}if(!ok){const t=document.createElement('textarea');t.value=BM;document.body.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}$('bmCopy').textContent=ok?'Copied ✓':'Copy failed'});
 $('updBtn').addEventListener('click',async e=>{if(e.shiftKey)return openDlg();const b=$('updBtn'),t=b.textContent;b.textContent='Checking…';b.disabled=true;let d=null;try{d=await (await fetch('data.json?t='+Date.now(),{cache:'no-store'})).json()}catch(x){}b.disabled=false;
  if(d&&d.gen>(window.__hlGen||0)){try{localStorage.removeItem('hl-data')}catch(x){}b.textContent='Loading new data…';location.reload();return}
- b.textContent=d?'Up to date':'Could not check';setTimeout(()=>{b.textContent=t},2500)});
+ b.textContent=d?'Up to date':'Could not check';const mins=d?Math.max(0,Math.round((Date.now()-d.gen)/6e4)):0;if(d){const m=$('hMeta');const o=m.textContent;m.textContent=`Newest data is from ${mins} min ago. ESPN is checked every 5 minutes; tap again in a few minutes.`;setTimeout(()=>{m.textContent=o},6000)}setTimeout(()=>{b.textContent=t},3000)});
 const openDlg=()=>{msg('');$('updBox').style.display='none';const g=window.__hlGen;$('updAge').textContent=g?'Current data: '+new Date(g).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';dlg.showModal?dlg.showModal():dlg.setAttribute('open','')};
 $('updClose').addEventListener('click',()=>dlg.close?dlg.close():dlg.removeAttribute('open'));
 const use=async txt=>{let d;try{d=JSON.parse(txt.trim())}catch(e){msg('That is not the update. Run the bookmark on ESPN, tap Copy, then try again.');return}
@@ -363,13 +363,17 @@ window.__hlGen=R.gen;window.__hlLeague=R.league;
 const DAY=864e5,$=id=>document.getElementById(id);
 /* "View as": any team in the league, chosen from the menu at the top right (?team=ID in the address) */
 const ME=(()=>{const q=+new URLSearchParams(location.search).get('team');return R.teams.some(t=>t[0]==q)?q:R.me})();const MINE=ME==R.me;
-const ACQ=MINE?R.acq:((R.teams.find(t=>t[0]==ME)||[])[5]||0);
+let ACQ=MINE?R.acq:((R.teams.find(t=>t[0]==ME)||[])[5]||0);
 const TEAMS={},REC={},NOW={};R.teams.forEach(([id,n,w,l,pf])=>{TEAMS[id]=n;REC[id]=[w,l,pf]});
 let OPP=0;R.cur.forEach(([a,x,b,y])=>{NOW[a]=x;if(b)NOW[b]=y;if(a==ME)OPP=b;if(b==ME)OPP=a});
 const OTH=R.teams.map(t=>t[0]).filter(i=>i!=ME);
 const firstOpen=R.firstTip&&R.gen<R.firstTip?R.today:R.today+1;
 const dOf=d=>new Date(R.todayMs+(d-R.today)*DAY);
 const WEEKS=[[],[],[]];{let w=0;for(let d=firstOpen;d<=R.today+24&&w<3;d++){WEEKS[w].push(d);if(dOf(d).getDay()==0)w++}}
+/* last day of a matchup with its games already under way: "this week" becomes next week's matchup, starting from 0-0 with 7 fresh pickups */
+const curEnd=(()=>{let d=R.today;for(let i=0;i<7&&dOf(d).getDay()!=0;i++)d++;return d})();const FIN=firstOpen>curEnd&&!!OPP;const CUROPP=OPP;
+if(FIN){const nx=(R.mu||'').split(',').filter(x=>x.startsWith((R.cmp+1)+':')).map(x=>x.split(':')[1].split('v').map(Number)).find(([a,b])=>a==ME||b==ME);OPP=nx?(nx[0]==ME?nx[1]:nx[0]):0;ACQ=0}
+const PNOW=t=>FIN?0:(NOW[t]||0);
 const dayLbl=d=>{const x=dOf(d);return x.toLocaleDateString('en-US',{weekday:'short'})+' '+(x.getMonth()+1)+'/'+x.getDate()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=x=>(Math.round(x*10)/10).toFixed(1),pct=x=>Math.round(x*100)+'%',num=x=>x===''||x==null?0:+x;
@@ -381,7 +385,7 @@ $('hName').textContent=TEAMS[ME];
 if(Date.now()-R.gen>3*36e5)$('updBtn').classList.add('stale');
 $('hMeta').textContent=`${R.league} · H2H points · ${REC[ME][0]}–${REC[ME][1]} · updated ${new Date(R.gen).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`;
 const LIVE={};(R.live||[]).forEach(([a,x,b,y])=>{LIVE[a]=x;if(b)LIVE[b]=y});const SC=t=>LIVE[t]??NOW[t];
-$('sMe').textContent=SC(ME)??'–';$('sOp').textContent=OPP?SC(OPP):'–';$('sOpN').textContent=OPP?TEAMS[OPP]:'Bye';$('opName').textContent=OPP?TEAMS[OPP]:'Bye week';
+$('sMe').textContent=SC(ME)??'–';$('sOp').textContent=CUROPP?SC(CUROPP):'–';$('sOpN').textContent=CUROPP?TEAMS[CUROPP]:'Bye';$('opName').textContent=OPP?TEAMS[OPP]:'Bye week';
 
 const D={};R.def.split('\n').forEach(l=>{const a=l.split('|');D[a[0]]={pa:+a[1],gp:+a[2]}});
 const LGA=Object.values(D).reduce((s,x)=>s+x.pa,0)/Object.keys(D).length;
@@ -494,9 +498,10 @@ const schedTable=(r,d)=>'<thead><tr><th>Player</th>'+d.map(x=>`<th>${dayLbl(x).s
 const days=(el,res)=>{el.innerHTML=res.out.map(o=>`<div class="day ${o.open?'gap':''}"><small>${dayLbl(o.d)}</small><b>${Math.round(o.pts)}</b><span>${o.n} playing${o.open?' · '+o.open+' empty':''}</span></div>`).join('')};
 function renderWeek(){const d=WEEKS[0];if(!d.length)return;const me=sim(team(ME),d),op=OPP?sim(team(OPP),d):{tot:0,out:[]};days($('myDays'),me);days($('opDays'),op);
 $('myWeekT').innerHTML=schedTable(team(ME),d);$('opWeekT').innerHTML=OPP?schedTable(team(OPP),d):'';$('opSchH').textContent=OPP?TEAMS[OPP]+' schedule':'';
-const a=(NOW[ME]||0)+me.tot,b=(NOW[OPP]||0)+op.tot;
-$('proj').textContent=OPP?`Projected final ${Math.round(a)} – ${Math.round(b)} · ${d.length} game day${d.length==1?'':'s'} left`:'';
-$('weekH').textContent=!OPP?'Bye week':a>=b?`On track to win by ${Math.round(a-b)}`:`Behind by ${Math.round(b-a)}. Streaming can close it`}
+const a=PNOW(ME)+me.tot,b=PNOW(OPP)+op.tot;
+$('proj').textContent=FIN?`Last day of this matchup, games under way · next up: ${TEAMS[OPP]||'bye'} from ${dayLbl(d[0])}`:OPP?`Projected final ${Math.round(a)} – ${Math.round(b)} · ${d.length} game day${d.length==1?'':'s'} left`:'';
+if(FIN)$('weekP').textContent=`Today is the last day of your matchup with ${TEAMS[CUROPP]} and the games have started, so this shows next week's matchup, starting at 0–0 with 7 new pickups. Each game is adjusted for the opponent's defense.`;
+$('weekH').textContent=!OPP?'Bye week':FIN?`Next matchup vs ${TEAMS[OPP]}: projected ${a>=b?'win':'loss'} by ${Math.round(Math.abs(a-b))}`:a>=b?`On track to win by ${Math.round(a-b)}`:`Behind by ${Math.round(b-a)}. Streaming can close it`}
 
 /* streaming */
 const KEY='hl-streamers'+(MINE?'':'-'+ME);let spots=null;try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))spots=new Set(s)}catch(e){}
@@ -774,8 +779,8 @@ const erf=x=>{const t=1/(1+0.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.45315
 const Phi=x=>0.5*(1+erf(x/Math.SQRT2));
 let WINP=null;
 function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.innerHTML='';return}
- const me=sim(team(ME),d),op=sim(team(OPP),d);const sd=Math.sqrt(me.vr+op.vr)||1;const m0=(NOW[ME]||0)+me.tot-(NOW[OPP]||0)-op.tot;
- const myLeft=Math.max(0,R.lim-ACQ),opAcq=(R.teams.find(t=>t[0]==OPP)||[])[5]||0,opLeft=Math.max(0,R.lim-opAcq);
+ const me=sim(team(ME),d),op=sim(team(OPP),d);const sd=Math.sqrt(me.vr+op.vr)||1;const m0=PNOW(ME)+me.tot-PNOW(OPP)-op.tot;
+ const myLeft=Math.max(0,R.lim-ACQ),opAcq=FIN?0:(R.teams.find(t=>t[0]==OPP)||[])[5]||0,opLeft=Math.max(0,R.lim-opAcq);
  const mp=myLeft?plan(d,Math.min(myLeft,3),spots):{cur:me.tot,base:me.tot,moves:[]};
  /* win chance uses the same streaming assumptions for both teams (their two weakest healthy players, best free agents), so the two sides' odds always add up to 100% */
  const defSp=t=>new Set(team(t).filter(p=>p.i!='O').sort((a,b)=>a.v-b.v||a.n.localeCompare(b.n)).slice(0,2).map(p=>p.n));
@@ -783,7 +788,7 @@ function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.inn
  const myAuto=myLeft?planFor(ME,d,Math.min(myLeft,3),defSp(ME)):{cur:0,base:0,moves:[]};
  const mGain=mp.cur-mp.base,oGain=opPlan.cur-opPlan.base;const m1=m0+(myAuto.cur-myAuto.base)-oGain;
  const p0=Phi(m0/sd),p1=Phi(m1/sd);WINP=p1;
- let ca=NOW[ME]||0,cb=NOW[OPP]||0;const rows=d.map((x,i)=>{ca+=me.out[i].pts;cb+=op.out[i].pts;return `<tr><td>${dayLbl(x)}</td><td>${me.out[i].n}</td><td>${op.out[i].n}</td><td>${Math.round(ca)}</td><td>${Math.round(cb)}</td><td class="${ca>=cb?'up':'dn'}">${ca>=cb?'+':''}${Math.round(ca-cb)}</td></tr>`}).join('');
+ let ca=PNOW(ME),cb=PNOW(OPP);const rows=d.map((x,i)=>{ca+=me.out[i].pts;cb+=op.out[i].pts;return `<tr><td>${dayLbl(x)}</td><td>${me.out[i].n}</td><td>${op.out[i].n}</td><td>${Math.round(ca)}</td><td>${Math.round(cb)}</td><td class="${ca>=cb?'up':'dn'}">${ca>=cb?'+':''}${Math.round(ca-cb)}</td></tr>`}).join('');
  el.innerHTML=`<h3>Matchup outlook vs ${esc(TEAMS[OPP])}</h3><div class="kpis" style="margin-bottom:12px"><div class="kpi"><small>Win chance</small><b class="${p1>=.5?'up':'dn'}">${Math.round(p1*100)}%</b><span>if both of you stream well</span></div><div class="kpi"><small>Win chance, no moves</small><b>${Math.round(p0*100)}%</b><span>rosters as they are</span></div><div class="kpi"><small>Their pickups left</small><b>${opLeft}</b><span>${opAcq} of ${R.lim} used</span></div><div class="kpi"><small>Their best streams</small><b>${oGain>0?'+'+Math.round(oGain):'0'}</b><span>points they can add</span></div></div>
  ${opPlan.moves.length?`<p class="why" style="margin-top:0">Their likely adds: ${opPlan.moves.map(m=>esc(dayLbl(m.day)+': '+m.add.n)).join(', ')}. ${myLeft&&mGain>0?`Your plan on the Streaming tab adds about ${Math.round(mGain)}.`:''}</p>`:''}
  <div class="scroll"><table><thead><tr><th>Day</th><th>Yours playing</th><th>Theirs playing</th><th>You (running)</th><th>Them (running)</th><th>Margin</th></tr></thead><tbody>${rows}</tbody></table></div>`}
@@ -812,7 +817,7 @@ function renderPlayoffs(){const W=R.weeks;if(!W){return}const regEnd=Math.max(..
  $('poFA').innerHTML=fa.length?fa.map(x=>`<div class="item"><div class="row2"><div><span class="nm">${esc(x.p.n)}</span>${pills(x.p)} <span class="mut">${esc(x.p.t)}</span><div class="why">${x.tot} playoff games · value ${fmt(x.p.v)}${x.p.i=='O'?' · '+esc(x.p.retWhy||'injured')+', back ~'+dayLbl(x.p.back):''}</div></div><b>${Math.round(x.pts)}</b></div></div>`).join('')+'<p class="note">Stash means pick up closer to the playoffs if you have a spare roster spot; injured players returning before March are the best stashes.</p>':'<p class="mut">No standout stashes.</p>'}
 
 /* kpis */
-function renderKpis(odds){const d=WEEKS[0];const me=d.length?sim(team(ME),d):{tot:0,out:[]},op=OPP&&d.length?sim(team(OPP),d):{tot:0};const m=(NOW[ME]||0)+me.tot-((NOW[OPP]||0)+op.tot);const empty=me.out.reduce((s,o)=>s+o.open,0);
+function renderKpis(odds){const d=WEEKS[0];const me=d.length?sim(team(ME),d):{tot:0,out:[]},op=OPP&&d.length?sim(team(OPP),d):{tot:0};const m=PNOW(ME)+me.tot-(PNOW(OPP)+op.tot);const empty=me.out.reduce((s,o)=>s+o.open,0);
 $('kpis').innerHTML=[[OPP?'Win chance':'Bye week',OPP&&WINP!=null?Math.round(WINP*100)+'%':'–',OPP?'margin '+(m>=0?'+':'')+Math.round(m):'',WINP!=null&&WINP<0.5?'dn':'up'],['Playoff odds',odds==null?'…':odds+'%','top 4 of 7 make it',''],['Pickups left',Math.max(0,R.lim-ACQ)+'',`${ACQ} of ${R.lim} used this matchup`,''],['Empty lineup spots',empty+'','rest of this week',empty?'dn':'up']].map(([a,b,c,k])=>`<div class="kpi"><small>${a}</small><b class="${k}">${b}</b><span>${c}</span></div>`).join('')}
 
 /* power */
@@ -823,7 +828,7 @@ const cnt={},seed={};ids.forEach(i=>{cnt[i]=0;seed[i]=0});const N=5000;
 const rn=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
 const rem=WEEKS[0].length/7;
 for(let s=0;s<N;s++){const w={},pf={};ids.forEach(i=>{w[i]=REC[i][0];pf[i]=REC[i][2]});
-R.cur.filter(c=>c[2]).forEach(([a,,b])=>{const xa=a==ME?me:b==ME&&a==OPP?op:str[a]*3.5*rem,xb=b==ME?me:a==ME&&b==OPP?op:str[b]*3.5*rem;const sa=(NOW[a]||0)+xa+rn()*30,sb=(NOW[b]||0)+xb+rn()*30;pf[a]+=sa;pf[b]+=sb;sa>sb?w[a]++:w[b]++});
+R.cur.filter(c=>c[2]).forEach(([a,,b])=>{const xa=a==ME?me:b==ME&&a==OPP?op:str[a]*3.5*rem,xb=b==ME?me:a==ME&&b==OPP?op:str[b]*3.5*rem;const sa=FIN?(LIVE[a]??NOW[a]??0)+rn()*8:(NOW[a]||0)+xa+rn()*30,sb=FIN?(LIVE[b]??NOW[b]??0)+rn()*8:(NOW[b]||0)+xb+rn()*30;pf[a]+=sa;pf[b]+=sb;sa>sb?w[a]++:w[b]++});
 const LW=(R.weeks&&R.weeks.long)||[18];mu.forEach(([wk,a,b])=>{const k=LW.includes(wk)?2:1,z=Math.sqrt(k);const sa=k*str[a]*3.5+rn()*85*z,sb=k*str[b]*3.5+rn()*85*z;pf[a]+=sa;pf[b]+=sb;sa>sb?w[a]++:w[b]++});
 const rank=ids.slice().sort((a,b)=>w[b]-w[a]||pf[b]-pf[a]);rank.slice(0,4).forEach(i=>cnt[i]++);seed[rank[0]]++}
 renderKpis(Math.round(cnt[ME]/N*100));const order=ids.slice().sort((a,b)=>cnt[b]-cnt[a]||str[b]-str[a]),mx=Math.max(...ids.map(i=>str[i]));
