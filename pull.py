@@ -54,6 +54,12 @@ def S(pl, s, sp, src):
 
 def main():
     out_path = sys.argv[1] if len(sys.argv) > 1 else 'data.json'
+    # reuse slow-changing parts of the previous pull (ages every 12h, injury news every 10 min) so a pull takes a few seconds
+    prev = {}
+    try: prev = json.load(open(out_path))
+    except Exception: pass
+    now_ms = int(time.time() * 1000)
+    old_age = {} if now_ms - (prev.get('agesAt') or 0) > 12 * 3600e3 else {r.split('|')[0]: r.split('|')[12:14] for r in (prev.get('rows') or '').split('\n') if r}
     TP = j(BASE + '?view=mStatus', auth=True)['status']['latestScoringPeriod']
     with cf.ThreadPoolExecutor(8) as ex:
         fut = [ex.submit(j, BASE + '?view=mTeam&view=mMatchupScore&view=mSettings&view=mStatus', None, True),
@@ -80,8 +86,13 @@ def main():
     def age(p):
         a = j('https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/' + str(p['player']['id']))
         return p['player']['id'], [a.get('age') or '', (a.get('experience') or {}).get('years', '') if a.get('experience') else '']
+    need = [p for p in allp if p['player']['fullName'] not in old_age or not old_age[p['player']['fullName']][0]]
     with cf.ThreadPoolExecutor(16) as ex:
-        ages = dict(ex.map(age, allp))
+        ages = dict(ex.map(age, need))
+    for p in allp:
+        if p['player']['id'] not in ages and p['player']['fullName'] in old_age: ages[p['player']['id']] = old_age[p['player']['fullName']]
+    ages_at = prev.get('agesAt') if not need or len(need) < len(allp) // 2 else now_ms
+    if not prev.get('agesAt') or now_ms - prev.get('agesAt', 0) > 12 * 3600e3: ages_at = now_ms
 
     rows = []
     for p in allp:
@@ -132,8 +143,12 @@ def main():
         txt = ((f.get('headline') or '') + ' ' + re.sub(r'<[^>]+>', '', f.get('story') or ''))
         txt = re.sub(r'[|\n]', ' ', txt)[:180]
         return f"{p['player']['fullName']}|{ts}|{txt}"
-    with cf.ThreadPoolExecutor(16) as ex:
-        nw = [x for x in ex.map(news, inj) if x]
+    if prev.get('news') is not None and now_ms - (prev.get('newsAt') or 0) < 10 * 60e3:
+        nw = [x for x in prev['news'].split('\n') if x]; news_at = prev.get('newsAt')
+    else:
+        with cf.ThreadPoolExecutor(16) as ex:
+            nw = [x for x in ex.map(news, inj) if x]
+        news_at = now_ms
 
     base_dt = datetime.datetime.fromtimestamp(first / 1000, TZ) if first else datetime.datetime.now(TZ)
     mid = base_dt.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -146,7 +161,7 @@ def main():
                      'po': sorted({m['matchupPeriodId'] for m in lg['schedule'] if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'})},
            'news': '\n'.join(nw), 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
            'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
-           'rows': '\n'.join(rows), 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud'}
+           'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud'}
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30
     json.dump(out, open(out_path, 'w'), separators=(',', ':'))
     print('ok', len(rows), 'players', 'live score', [c for c in live if ME in (c[0], c[2])])

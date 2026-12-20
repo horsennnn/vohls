@@ -1,7 +1,7 @@
 name: Refresh from ESPN
 on:
   schedule:
-    - cron: "*/20 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,29 +11,40 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 62
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pull from ESPN every 5 minutes for about 50 minutes (read-only)
+      - name: Pull from ESPN every minute (read-only)
         env:
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           SWID: ${{ secrets.SWID }}
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          git config user.name "vohls-bot"
-          git config user.email "vohls-bot@users.noreply.github.com"
-          end=$((SECONDS+3000))
+          git config --global user.name "vohls-bot"
+          git config --global user.email "vohls-bot@users.noreply.github.com"
+          REMOTE="https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q origin data && git show origin/data:data.json > data.json 2>/dev/null || true
+          end=$((SECONDS+3420)); last=""; lastMain=0
           while :; do
-            git fetch -q origin main && git reset -q --hard origin/main
             if python3 pull.py data.json; then
-              git add data.json
-              if ! git diff --cached --quiet; then
-                git commit -q -m "Refresh league data"
-                git push -q origin HEAD:main || echo "push failed, will retry next round"
+              h=$(python3 -c "import json,hashlib;d=json.load(open('data.json'));[d.pop(k,None) for k in ('gen','agesAt','newsAt')];print(hashlib.md5(json.dumps(d,sort_keys=True).encode()).hexdigest())")
+              if [ "$h" != "$last" ]; then
+                # fast lane: one-commit 'data' branch the site reads every minute (no site rebuild needed)
+                rm -rf /tmp/dw && mkdir /tmp/dw && cp data.json /tmp/dw/ && (cd /tmp/dw && git init -q -b data && git add data.json && git commit -q -m "League data" && git push -q -f "$REMOTE" data) && last=$h || echo "data push failed"
+              fi
+              # slow lane: copy on the main branch every 10 minutes as a backup
+              if [ $((SECONDS-lastMain)) -ge 600 ]; then
+                cp data.json /tmp/keep.json
+                git fetch -q origin main && git reset -q --hard origin/main && cp /tmp/keep.json data.json
+                git add data.json
+                if ! git diff --cached --quiet; then git commit -q -m "Refresh league data" && git push -q origin HEAD:main || echo "main push failed"; fi
+                lastMain=$SECONDS
               fi
             fi
-            [ $((SECONDS+330)) -lt $end ] || break
-            sleep 300
+            [ $((SECONDS+70)) -lt $end ] || break
+            sleep 55
           done
