@@ -649,6 +649,13 @@ function renderPlayer(name){const o=$('plOut');const p=P.find(x=>x.n.toLowerCase
   <div><h3 style="font-size:14px">Concerns</h3>${c.neg.length?'<ul class="rs">'+c.neg.map(x=>`<li class="dn">${x}</li>`).join('')+'</ul>':'<p class="mut">None right now.</p>'}</div></div>
  ${c.neu.length?'<ul class="rs" style="margin-top:8px">'+c.neu.map(x=>`<li class="mut">${x}</li>`).join('')+'</ul>':''}
  <h3 style="font-size:14px;margin-top:16px">Next 7 days</h3><div class="chips">${days.map(d=>chip(p,d)||`<span class="chip" style="opacity:.45">${dayLbl(d).split(' ')[0]} –</span>`).join('')}</div>
+ <div class="grid" style="margin-top:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+  <div class="card" style="box-shadow:none"><h3 style="font-size:14px">Form at a glance</h3>${(()=>{const rows=[['Last 7 days',p.f7],['Last 15 days',p.f15],['Last 30 days',p.f30],['This season',p.f],['Last season',p.g26?p.a26:0],['ESPN projection',p.pj],['Site value',p.v]].filter(r=>r[1]>0);const mx=Math.max(...rows.map(r=>r[1]),1);return rows.map(([l,v])=>`<div style="display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;margin:6px 0;font-size:13px"><span class="mut">${l}</span><div class="meter" style="margin:0;width:100%;max-width:none"><i style="width:${Math.round(v/mx*100)}%"></i></div><b style="text-align:right">${fmt(v)}</b></div>`).join('')})()}</div>
+  <div class="card" style="box-shadow:none"><h3 style="font-size:14px">Rest of season</h3>${(()=>{const gl=Math.round((p.left||0)*p.da);const pos=(p.p||'').split('/')[0];const pr=P.filter(q=>(q.p||'').includes(pos)).sort((a,b)=>b.v-a.v).findIndex(q=>q===p)+1;const nw=(WEEKS[1]||[]).filter(d=>plays(p,d)).length,tw=(WEEKS[0]||[]).filter(d=>plays(p,d)).length;
+   return `<div class="rs" style="list-style:none;padding:0">${[[`Team games left`,p.left||'–'],[`Games he's expected to play`,gl],[`Projected fantasy points`,Math.round(gl*p.v)],[`Rank at ${pos}`,pr?'#'+pr:'–'],[`Games this week / next week`,tw+' / '+nw],[`Playoff-week games`,poDays.length?teamPO(p.t)+' (avg '+fmt(avgPO)+')':'–'],[`Back-to-backs next 7 days`,[...WEEKS[0],...WEEKS[1]].slice(0,7).filter(d=>plays(p,d)&&b2b(p,d)).length]].map(([l,v])=>`<div class="row2" style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div>`})()}</div>
+  <div class="card" style="box-shadow:none"><h3 style="font-size:14px">Role and usage</h3>${[[`Minutes (season → last week)`,`${fmt(p.m)} → ${p.m7?fmt(p.m7):'–'}`],[`Fantasy points per minute`,p.m?(p.f/p.m).toFixed(2):'–'],[`Shots a game (season → last 15)`,`${p.fga?fmt(p.fga):'–'} → ${p.fga15?fmt(p.fga15):'–'}`],[`FG% (season / last 15 / last year)`,`${p.fg?fmt(p.fg):'–'} / ${p.fg15?fmt(p.fg15):'–'} / ${p.fg26?fmt(p.fg26):'–'}`],[`Upside (best recent level)`,p.ceil?fmt(p.ceil):'–'],[`Vs a typical streamer`,`${p.v-RPL>=0?'+':''}${fmt(p.v-RPL)} a game`]].map(([l,v])=>`<div class="row2" style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="mut">${l}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="card" style="box-shadow:none"><h3 style="font-size:14px">Health and trade value</h3>${[[`Status`,p.i=='O'?'Out'+(p.back?', back ~'+dayLbl(p.back):''):p.i=='D'?'Day-to-day':'Healthy'],[`Games played this season`,`${p.gp} (${pct(p.r27)} of team games)`],[`Last season`,p.g26?`${p.g26} games${p.r26!=null?' ('+pct(p.r26)+')':''}`:'Rookie or no games'],[`Expected share of games`,pct(p.da)],[`How other managers value him`,fmt(p.pv)],[`How the site values him`,fmt(p.v)+(p.pv-p.v>3?' · market likes him more: sell':p.v-p.pv>3?' · market likes him less: buy':' · about the same')]].map(([l,v])=>`<div class="row2" style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="mut">${l}</span><b style="text-align:right">${v}</b></div>`).join('')}${NEWS[p.n]?`<p class="why" style="margin-top:10px"><b>Latest news (${new Date(NEWS[p.n].ts||0).toLocaleDateString('en-US',{month:'short',day:'numeric'})}):</b> ${esc(NEWS[p.n].t)}</p>`:''}</div>
+ </div>
  ${c.own=='other'?`<div style="margin-top:16px"><button type="button" class="pri" id="plTrade">Find trades for him</button></div>`:''}</div>`;
  const tb=$('plTrade');if(tb)tb.onclick=()=>{mkTeam=p.own;wantT=mkTeam;want=new Set([p.n]);location.hash='make';renderMake()}}
 {const dl=$('plList');dl.innerHTML=P.slice().sort((a,b)=>b.v-a.v).map(p=>`<option value="${esc(p.n)}">`).join('');
@@ -687,7 +694,7 @@ ${(()=>{const pl=(id,c)=>`<b>${nm(id)}</b>: strength ${Math.round(c.pw.b)} → $
 /* deal engine */
 const myTop=team(ME).slice().sort((a,b)=>b.eff-a.eff).slice(0,2).map(p=>p.n);
 function findDeals(tid,shopSet,wantSet=new Set()){const roster=team(ME),mine=roster.filter(p=>(p.i!='O'||shopSet.has(p.n))&&p.f>0&&p.n!='Jimmy Butler III'),theirs=team(tid).filter(p=>p.i!='O'&&p.f>0);
-const ideas=[];const tryDeal=(give,get)=>{
+let ideas=[],loose=false;const tryDeal=(give,get)=>{
  if(give.length>1&&give.some(p=>p.pv<RPLV&&!shopSet.has(p.n)))return;if(get.length>1&&get.some(p=>p.eff<RPL))return;
  if([...give,...get].every(p=>p.eff<=RPL+2))return;
  /* they have to come out ahead on what they look at, and won't hand over the best player in the deal */
@@ -695,6 +702,8 @@ const ideas=[];const tryDeal=(give,get)=>{
  /* looks fair to them: their lineup improves on the numbers they check, or stays about level while they land the best player in the deal */
  if(!(tg>=0.8)&&!(tg>=0.3&&gB>=tB-1.5)&&!(tg>=-0.6&&gB>=tB+1))return;
  const d=dealDelta(roster,give,get);
+ /* closest-offers pass (you asked for a player and nothing is a win): keep anything they'd accept, labeled honestly */
+ if(loose){const after=roster.filter(p=>!give.includes(p)).concat(get);if(after.filter(p=>p.i!='O'&&/C/.test(p.p)).length<2)return;const c=consensus(roster,give,get);ideas.push({give,get,me:c.m,c,them:tg,near:true});return}
  /* only deals worth making: a clear win, with a bigger margin when it leans on streaming an open spot or brings in injury risk */
  const opened=Math.max(0,give.length-get.length),risky=get.filter(p=>p.risk).length;
  if(d<-40+40*opened+50*risky)return;
@@ -711,12 +720,12 @@ if(c.pw.d<0)return;
  ideas.push({give,get,me:c.m,c,them:tg})};
 const theirsAll=team(tid).filter(p=>p.f>0);const wanted=theirsAll.filter(p=>wantSet.has(p.n));
 const gets=[];if(wanted.length){gets.push(wanted);if(wanted.length<3)theirs.filter(p=>!wantSet.has(p.n)).forEach(p=>gets.push(wanted.concat(p)))}else for(let i=0;i<theirs.length;i++){gets.push([theirs[i]]);for(let j=i+1;j<theirs.length;j++){gets.push([theirs[i],theirs[j]]);for(let k=j+1;k<theirs.length;k++)gets.push([theirs[i],theirs[j],theirs[k]])}}
-if(shopSet.size){/* every ticked player has to be in the deal; one extra of yours can be added if it helps */
+const runAll=()=>{if(shopSet.size){/* every ticked player has to be in the deal; one extra of yours can be added if it helps */
  const base=roster.filter(p=>shopSet.has(p.n)),extra=mine.filter(p=>!shopSet.has(p.n));
  const gives=[base];if(base.length<3)extra.forEach(p=>gives.push(base.concat(p)));
  for(const g of gives)for(const r of gets)if(r.length<=g.length+1)tryDeal(g,r)}
 else{for(const r of gets){if(r.length<=2){for(const a of mine)tryDeal([a],r)}
- for(let a=0;a<mine.length;a++){for(let b=a+1;b<mine.length;b++){tryDeal([mine[a],mine[b]],r);if(r.length>=2)for(let c=b+1;c<mine.length;c++)tryDeal([mine[a],mine[b],mine[c]],r)}}}}
+ for(let a=0;a<mine.length;a++){for(let b=a+1;b<mine.length;b++){tryDeal([mine[a],mine[b]],r);if(r.length>=2)for(let c=b+1;c<mine.length;c++)tryDeal([mine[a],mine[b],mine[c]],r)}}}}};runAll();
 const need=[...shopSet],wnt=[...wantSet];const pool=ideas.filter(t=>need.every(n=>t.give.some(p=>p.n==n))&&wnt.every(n=>t.get.some(p=>p.n==n)));
 const key=a=>a.map(p=>p.n).sort().join('+');const have=new Map(ideas.map(t=>[key(t.give)+'|'+key(t.get),t.me]));
 /* drop a deal if a smaller version of it is just as good for you */
@@ -725,7 +734,11 @@ const exact=t=>wnt.length&&t.get.length==wnt.length?1:0;const clean=pool.filter(
 const cnt={},out=clean.filter(t=>{const g=key(t.give);cnt[g]=(cnt[g]||0)+1;return cnt[g]<=(shopSet.size?8:5)});
 const top5=team(ME).filter(p=>p.i!='O').sort((a,b)=>b.v-a.v).slice(0,5).map(p=>p.n);
 const wins=out.filter(t=>t.c.lab=='You win'),evens=out.filter(t=>t.c.lab!='You win').sort((a,b)=>b.me-a.me);
-return wins.slice(0,40).concat(evens.slice(0,30))}
+const res=wins.slice(0,40).concat(evens.slice(0,30));
+/* you asked for specific players and nothing qualifies: show the closest offers they'd accept, so you know the real price */
+if(!res.length&&wnt.length){ideas=[];loose=true;runAll();const k2=a=>a.map(p=>p.n).sort().join('+');const seen=new Set();
+ return ideas.filter(t=>wnt.every(n=>t.get.some(p=>p.n==n))).sort((a,b)=>(b.c.pw.d>=0)-(a.c.pw.d>=0)||b.me-a.me).filter(t=>{const k=k2(t.give)+'|'+k2(t.get);if(seen.has(k))return false;seen.add(k);return true}).slice(0,5)}
+return res}
 
 /* trade finder */
 let want=new Set(),wantT=null,mkF='all';
@@ -743,7 +756,7 @@ $('mkF').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.
 const L=p=>esc(p.n.split(' ').slice(-1)[0])+' ('+fmt(p.f)+' avg, '+fmt(p.f15)+' last 15'+(p.pj?', proj '+fmt(p.pj):'')+')';
 const yes=t=>`their starting lineup improves on the numbers they check (season average, last 15, ESPN projection)${t.give.length>t.get.length?', and they get the best player in the deal':t.get.length>t.give.length?', and they free a roster spot':''}.`;
 const nm=a=>a.map(p=>`<span class="nm">${esc(p.n)}</span>${pills(p)}`).join(' + ');
-$('mkOut').innerHTML=topL.length?topL.map((t,ix)=>`<div class="item" data-ix="${ix}" style="cursor:pointer" tabindex="0" role="button" aria-label="Open this deal in the trade analyzer"><div class="row2"><div><span class="mut">You give</span> ${nm(t.give)}<br><span class="mut">You get</span> ${nm(t.get)}<div class="why">Why they'd say yes: ${yes(t)}<br>For you: ${t.get.map(p=>esc(p.n.split(' ').slice(-1)[0])+': '+esc(why(p))).join('; ')}</div></div><div style="text-align:right"><span class="gain ${t.c.cls}">${t.c.lab}</span><div class="mut" style="font-size:12px">+${Math.round(t.c.m)} pts · wins ${t.c.wins} of ${LENS.length} ways</div><div class="mut" style="font-size:12px">worst case ${t.c.lo>=0?'+':''}${Math.round(t.c.lo)}</div><div class="mut" style="font-size:12px">power ${t.c.pw.d>=0?'+':''}${t.c.pw.d.toFixed(1)} · ${t.c.pw.rb==t.c.pw.ra?'stays '+ord(t.c.pw.ra):ord(t.c.pw.rb)+' → '+ord(t.c.pw.ra)} · Analyze →</div></div></div></div>`).join(''):`<p class="mut">No deals with ${esc(TEAMS[mkTeam])}${shop.size||want.size?' that include every player you ticked':''} are clear wins that they'd also accept right now.${shop.size||want.size?' Try unticking one, or let the finder pick what you give by leaving that list empty.':''} No deal is better than a bad deal.</p>`;
+$('mkOut').innerHTML=(topL.length&&topL[0].near?`<p class="why" style="margin:0 0 10px"><b>No deal for ${esc([...want].join(' + '))} is a win or even for you right now.</b> These are the closest offers ${esc(TEAMS[mkTeam])} would likely accept, cheapest for you first. Each one is labeled with what it really costs you, so you can decide if he's worth it.</p>`:'')+(topL.length?topL.map((t,ix)=>`<div class="item" data-ix="${ix}" style="cursor:pointer" tabindex="0" role="button" aria-label="Open this deal in the trade analyzer"><div class="row2"><div><span class="mut">You give</span> ${nm(t.give)}<br><span class="mut">You get</span> ${nm(t.get)}<div class="why">Why they'd say yes: ${yes(t)}<br>For you: ${t.get.map(p=>esc(p.n.split(' ').slice(-1)[0])+': '+esc(why(p))).join('; ')}</div></div><div style="text-align:right"><span class="gain ${t.c.cls}">${t.c.lab}</span><div class="mut" style="font-size:12px">${t.c.m>=0?'+':''}${Math.round(t.c.m)} pts · wins ${t.c.wins} of ${LENS.length} ways</div><div class="mut" style="font-size:12px">worst case ${t.c.lo>=0?'+':''}${Math.round(t.c.lo)}</div><div class="mut" style="font-size:12px">power ${t.c.pw.d>=0?'+':''}${t.c.pw.d.toFixed(1)} · ${t.c.pw.rb==t.c.pw.ra?'stays '+ord(t.c.pw.ra):ord(t.c.pw.rb)+' → '+ord(t.c.pw.ra)} · Analyze →</div></div></div></div>`).join(''):`<p class="mut">No deals with ${esc(TEAMS[mkTeam])}${shop.size||want.size?' that include every player you ticked':''} are clear wins that they'd also accept right now.${shop.size||want.size?' Try unticking one, or let the finder pick what you give by leaving that list empty.':''} No deal is better than a bad deal.</p>`);
 $('mkOut').querySelectorAll('[data-ix]').forEach(el=>{const go=()=>{const t=topL[+el.dataset.ix];if(taA!=ME){taA=ME;renderTrade()}$('tGive').querySelectorAll('input').forEach(c=>c.checked=t.give.some(p=>p.n==c.value));$('tGet').querySelectorAll('input').forEach(c=>c.checked=t.get.some(p=>p.n==c.value));analyze();location.hash='trade';scrollTo(0,0)};el.addEventListener('click',go);el.addEventListener('keydown',ev=>{if(ev.key=='Enter'||ev.key==' '){ev.preventDefault();go()}})})}
 
 /* teams */
