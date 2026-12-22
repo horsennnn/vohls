@@ -208,6 +208,7 @@ def main():
            'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud', 'live_teams': sorted(x for x in live_teams if x), 'pre': pre}
     from pickups import limits
     out.update(limits(lg["settings"],cmp,prev))
+    out["acquisitionRules"] = {k:v for k,v in lg["settings"].get("acquisitionSettings",{}).items() if "limit" in k.lower() or "matchup" in k.lower()}
     try:
         from depth import refresh
         refresh(prev, out, j)
