@@ -204,6 +204,14 @@ def main():
            'news': '\n'.join(nw), 'returns': returns, 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
            'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
            'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud', 'live_teams': sorted(x for x in live_teams if x), 'pre': pre}
+    try:
+        from depth import refresh
+        refresh(prev, out, j)
+    except Exception as error:
+        print('Box score update unavailable', type(error).__name__)
+        for key in ('depth', 'depthAt', 'boxCache'):
+            if key in prev:
+                out[key] = prev[key]
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30
     json.dump(out, open(out_path, 'w'), separators=(',', ':'))
     print('ok', len(rows), 'players', 'live score', [c for c in live if ME in (c[0], c[2])])

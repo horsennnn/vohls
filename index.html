@@ -17,7 +17,28 @@ button{cursor:pointer;font-weight:600}.pri{background:var(--g);color:#fff;border
 .pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:2px;white-space:nowrap}
 .pO{background:var(--co);color:#fff}.pD{background:var(--warn);color:#1b1b1b}.pW{background:var(--soft);color:var(--mut)}.pR{background:light-dark(#fdebe7,#3a1d18);color:var(--co)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+#gamePlan .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+@media(max-width:600px){
+#gamePlan .kpis{gap:6px}#gamePlan .kpi{padding:10px 6px;text-align:center}
+#gamePlan .kpi small{font-size:10px;letter-spacing:0;min-height:30px}
+#gamePlan .kpi span{font-size:11px;display:block}#gamePlan .kpi b{font-size:23px}
+.depth .kpi b{font-size:21px}
+}
+#gamePlan .bar{gap:18px;flex-wrap:wrap}#gamePlan a{color:var(--ink);font-weight:650}
+#lineupPlan summary{padding:12px 0;border-top:1px solid var(--line);cursor:pointer;font-weight:650}
+.lineSlots{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));margin-bottom:14px}
+.lineSlots div{padding:9px;border-radius:9px;background:var(--soft);font-size:14px}
+.lineSlots b{float:right}.lineSlots small{display:inline-block;width:34px;color:var(--mut)}
+.depth{margin:22px 0;font-variant-numeric:tabular-nums}
+.depthGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;margin-top:12px}
+.depthGrid .card{min-width:0;box-shadow:none;font-size:14px}
+.depthGrid .row2{padding:5px 0}.depthGrid .total{border-top:1px solid var(--line);font-size:18px}
+.depthGrid summary{font-weight:600;cursor:pointer;padding:8px 0}
+.spark{display:flex;gap:4px;align-items:flex-end;height:100px}
+.spark div{flex:1;text-align:center;font-size:12px}
+.spark i{display:block;border-radius:4px 4px 0 0;background:var(--ok)}
+</style><script src="valuation.js"></script>
+</head><body>
 
 <style>
 header{background:var(--g);color:#fff}
@@ -253,8 +274,10 @@ th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var
 <div class="grid" style="margin-top:16px;grid-template-columns:1fr"><div class="card"><h3>Your schedule</h3><div class="scroll"><table id="myWeekT"></table></div></div><div class="card"><h3 id="opSchH">Their schedule</h3><div class="scroll"><table id="opWeekT"></table></div></div></div><p class="note">Green = soft defense (they give up more points), red = tough defense.</p>
 </section>
 
-<section id="next"><div class="sh"><h2>Do next</h2><p>Your to-do list, in order. It's rebuilt every time the data refreshes: streaming moves for the next game day, lineup checks, the best trade on the board, and what to plan for next week. Tick items off as you go.</p></div>
-<div class="card" id="nxList"></div>
+<section id="next"><div class="sh"><h2>Do next</h2><p>Compare the matchup scenarios, check off moves and set your daily starters on ESPN.</p></div>
+<div class="card" id="gamePlan"></div>
+<div class="card" id="nxList" style="margin-top:16px"></div>
+<div class="card" id="lineupPlan" style="margin-top:16px"></div>
 <div class="sh" style="margin-top:28px"><h2 style="font-size:22px">Alerts</h2><p>Everything else worth knowing about your team right now.</p></div>
 <div class="card" id="alList"></div>
 </section>
@@ -321,7 +344,8 @@ th button{all:unset;cursor:pointer}th button:focus-visible{outline:2px solid var
 
 <section id="how"><div class="sh"><h2>How the ratings work</h2></div>
 <div class="card" style="max-width:74ch">
-<p><b>Overall value</b> is per game, never just the season average. It blends ESPN's rest-of-season projection (25%, capped at 3 above his best real number so a hopeful projection can't inflate him), this season (20%), role (15%: points per minute × minutes over the last week), last season (15%, if 20+ games), the last 30 days (15%) and the last 15 days (10%). Age adds 3% for 22 and under and takes off 3% at 33+, 6% at 36+.</p>
+<p><b>Overall value</b> is per game, never just the season average. It blends ESPN's rest-of-season projection (25%, capped at 3 above his best real number so a hopeful projection can't inflate him), this season (20%), role (15%: points per minute × minutes over the last week), last season (15%, if 20+ games), the last 30 days (15%) and the last 15 days (10%). Weights shift for injuries and short seasons. Missing inputs are excluded. Age reduces this base by 3% at 34–35 and 5% at 36+.</p>
+<p><b>Game analysis</b> compares the last seven appearances with at least four earlier games for the current team in a 90-day window. The model adjusts for minutes, starting role, usage, playmaking, rebounding, shooting, steals, blocks, late blowouts and extended teammate absences. Adjustments shrink with smaller samples, limited minutes, injuries and stale data. The combined change is capped at 12% or four points per appearance, whichever is smaller. These are estimates. Your Players tab shows the calculation.</p>
 <p><b>Durability</b> is games played out of team games. Last season counts for 15% if he's healthy this year, rising to 40% the more games he's missing now. So a one-off injury doesn't haunt a guy who's back playing every night, but players who miss big chunks year after year get hit hard. The injury-risk tag only shows when he's missing games this year too, or both seasons are under 75%.</p>
 <p><b>Expected availability</b>: for players under 30 who are healthy now, past missed games count 70%, pulled toward normal, because young players' injuries are often one-offs. For 30 and older, injury history counts in full.</p>
 <p><b>Rest-of-season value</b> is points above a free agent. Expected missed games get filled by a free agent, then the free-agent level is subtracted and the result multiplied by games left.</p>
@@ -384,7 +408,7 @@ if(FIN){const nx=(R.mu||'').split(',').filter(x=>x.startsWith((R.cmp+1)+':')).ma
 const PNOW=t=>FIN?0:(NOW[t]||0);
 const dayLbl=d=>{const x=dOf(d);return x.toLocaleDateString('en-US',{weekday:'short'})+' '+(x.getMonth()+1)+'/'+x.getDate()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=x=>(Math.round(x*10)/10).toFixed(1),pct=x=>Math.round(x*100)+'%',num=x=>x===''||x==null?0:+x;
+const signed=x=>(x>=.05?'+':'')+fmt(x),fmt=x=>(Math.round(x*10)/10).toFixed(1),pct=x=>Math.round(x*100)+'%',num=x=>x===''||x==null?0:+x;
 
 $('hName').textContent=TEAMS[ME];
 {const vs=$('viewAs');vs.innerHTML=R.teams.map(t=>`<option value="${t[0]}"${t[0]==ME?' selected':''}>${esc(t[1])}${t[0]==R.me?' (you)':''}</option>`).join('');
@@ -420,8 +444,6 @@ const tg=D[p.t]?D[p.t].gp:27;p.r27=Math.min(1,p.gp/Math.max(tg,1));p.r26=p.g26?M
 {const w=0.15+0.25*Math.min(1,Math.max(0,(0.95-p.r27)/0.25));p.dur=Math.max(0.2,p.r26==null?p.r27:(1-w)*p.r27+w*p.r26)};p.left=D[p.t]?82-D[p.t].gp:55;
 p.risk=p.i!='O'&&(p.r27<0.8||(p.r26!=null&&p.r26<0.75&&p.r27<0.75));
 {const m=[p.f,p.pj,p.f15].filter(v=>v>0);p.mkt=(m.length?m.reduce((s,v)=>s+v,0)/m.length:0)*(p.i=='D'?0.95:1)}});
-const RPL0=(()=>{const f=P.filter(p=>p.own<=0&&!p.i).map(p=>p.v).sort((a,b)=>b-a).slice(0,10);return f.length?f.reduce((s,v)=>s+v,0)/f.length:28})();
-const RPL=RPL0*1.1;/* a streaming spot beats a free agent you hold: you pick the best schedules and matchups each week */
 /* injury news -> expected return */
 const NEWS={};(R.news||'').split('\n').filter(Boolean).forEach(l=>{const[a,b,...c]=l.split('|');NEWS[a]={ts:+b,t:c.join('|')}});
 const WN={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,several:3,few:3};
@@ -440,6 +462,15 @@ function outlook(p){const n=NEWS[p.n];const t=(n?n.t:'').toLowerCase();let days=
  return {days,why,q:p.i=='D'?(/doubtful/.test(t)?0.25:/probable/.test(t)?0.9:0.6):1}}
 P.forEach(p=>{if(p.i){const o=outlook(p);p.retDays=o.days;p.retWhy=o.why;p.q=o.q;p.back=p.i=='O'?firstOpen+Math.max(0,o.days-(firstOpen-R.today)):firstOpen;
  if(p.i=='O'&&G[p.t]){p.missG=Object.keys(G[p.t]).filter(d=>+d>=firstOpen&&+d<p.back).length}}else{p.q=1;p.back=0}});
+let profiles=R.depth;
+// Bridge older feeds during deployment. Ignore snapshots more than three days old.
+if(!profiles)try{
+ const initial=await (await fetch('depth.json',{signal:AbortSignal.timeout(4000)})).json();
+ if(Math.abs(R.gen-initial.gen)<3*DAY)profiles=initial.players;
+}catch{}
+if(typeof refineValues==='function')refineValues(P,profiles,R.gen);
+const RPL0=(()=>{const f=P.filter(p=>p.own<=0&&!p.i).map(p=>p.v).sort((a,b)=>b-a).slice(0,10);return f.length?f.reduce((s,v)=>s+v,0)/f.length:28})();
+const RPL=RPL0*1.1;/* a streaming spot beats a free agent you hold: you pick the best schedules and matchups each week */
 P.forEach(p=>{/* past missed games predict the future only partly: a player who is healthy right now is pulled 30% back toward normal availability */
 {const base=p.age&&p.age<30?0.7*p.dur+0.3*0.9:p.dur;p.da=p.i=='O'?base*Math.max(0,1-(p.missG||0)/Math.max(1,p.left)):base}/* older players' injuries tend to be chronic, so their history counts in full */const d=p.da;p.eff=d*p.v+(1-d)*RPL-Math.max(0,0.8-d)*0.4*p.v;/* extra hit for players who miss lots of games: the risk of losing them for weeks */p.ros=Math.max(0,p.eff-RPL)*p.left});
 const GL=Math.round(P.filter(p=>p.own>0).reduce((s,p)=>s+p.left,0)/Math.max(1,P.filter(p=>p.own>0).length));
@@ -498,7 +529,7 @@ P.forEach(p=>{p.pos=(p.p||'').split('/')});
 function lineup(c){const own=Array(10).fill(-1);let tot=0,n=0;const el=(p,s)=>!SL[s]||SL[s].some(x=>p.pos.includes(x));
  const aug=(i,vis)=>{for(let s=0;s<10;s++){if(vis[s]||!el(c[i].p,s))continue;vis[s]=1;if(own[s]<0||aug(own[s],vis)){own[s]=i;return true}}return false};
  for(let i=0;i<c.length;i++)if(aug(i,[])){tot+=c[i].v;n++}return{tot,n,own}}
-const why=p=>{const b=[`season ${fmt(p.f)}`];if(p.role&&Math.abs(p.role-p.f)>2)b.push(`${fmt(p.m7)} min lately`);if(p.f15&&Math.abs(p.f15-p.f)>3)b.push(`last 15: ${fmt(p.f15)}`);if(p.pj)b.push(`ESPN proj ${fmt(p.pj)}`);if(p.a26)b.push(`last season ${fmt(p.a26)}`);if(p.age)b.push(`age ${p.age}`);b.push(`plays ${pct(p.dur)}`);return b.join(' · ')};
+const why=p=>{const b=[`season ${fmt(p.f)}`];if(p.detail?.changes.length)b.push(`role & efficiency ${signed(p.v-p.detail.base)}`);if(p.role&&Math.abs(p.role-p.f)>2)b.push(`${fmt(p.m7)} min lately`);if(p.f15&&Math.abs(p.f15-p.f)>3)b.push(`last 15: ${fmt(p.f15)}`);if(p.pj)b.push(`ESPN proj ${fmt(p.pj)}`);if(p.a26)b.push(`last season ${fmt(p.a26)}`);if(p.age)b.push(`age ${p.age}`);b.push(`plays ${pct(p.dur)}`);return b.join(' · ')};
 function sim(roster,days,skip){let tot=0;const out=days.map(d=>{const c=roster.filter(p=>plays(p,d)&&!(skip&&skip(p,d))).map(p=>({p,v:gameVal(p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);const L=lineup(c);tot+=L.tot;const vr=L.own.reduce((s,i)=>i<0?s:s+(0.38*c[i].v)**2,0);return{d,n:c.length,open:10-L.n,pts:L.tot,vr}});return{tot,out,vr:out.reduce((s,o)=>s+o.vr,0)}}
 
 /* nav */
@@ -515,7 +546,7 @@ const weekTeam=id=>team(id).map(p=>{
  const date=R.returns?.[p.n];
  const delta=(Date.parse(date)-Date.parse(leagueDate))/DAY;
  if(!Number.isInteger(delta)||delta<0)return p;
- return {...p,back:R.today+delta};
+ return {...p,back:R.today+delta,retWhy:'ESPN return estimate'};
 });
 const weekValue=p=>p.i=='O'
  ? `<span class="mut">Back ~${dayLbl(p.back)}</span>`
@@ -534,7 +565,7 @@ const KEY='hl-streamers'+(MINE?'':'-'+ME);let spots=null;try{const s=JSON.parse(
 if(!spots){spots=new Set(team(ME).filter(p=>p.i!='O'&&p.n!='Kevin Porter Jr.').sort((a,b)=>a.v-b.v).slice(0,2).map(p=>p.n))}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...spots]))}catch(e){}};
 function renderSpots(){$('spots').innerHTML='<div class="cols" style="grid-template-columns:1fr">'+team(ME).sort((a,b)=>a.v-b.v).map(p=>`<label class="ck"><input type="checkbox" data-n="${esc(p.n)}" ${spots.has(p.n)?'checked':''} ${(p.n=='Jimmy Butler III'&&MINE)?'disabled':''}><span><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${(p.n=='Jimmy Butler III'&&MINE)?'In your IR slot, so dropping him opens no spot':`Value ${fmt(p.v)} per game · ${(n=>n+' game'+(n==1?'':'s'))(WEEKS[+$('sWeek').value||0].filter(d=>plays(p,d)).length)} this week`}</span></span></label>`).join('')+'</div>';
-$('spots').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{c.checked?spots.add(c.dataset.n):spots.delete(c.dataset.n);save();optimize()}))}
+$('spots').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{c.checked?spots.add(c.dataset.n):spots.delete(c.dataset.n);save();optimize();renderNext();renderScout()}))}
 $('sWeek').innerHTML=WEEKS.map((w,i)=>w.length?`<option value="${i}">${i==0?'This week':i==1?'Next week':'Week after'} · ${dayLbl(w[0])} – ${dayLbl(w[w.length-1])}</option>`:'').join('');
 function simW(ent,days){let tot=0;days.forEach(d=>{const c=ent.filter(e=>d>=e.from&&d<=e.to&&plays(e.p,d)).map(e=>({p:e.p,v:gameVal(e.p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);tot+=lineup(c).tot});return tot}
 function plan(days,n,sp,roster=team(ME)){const F=days[0],Lst=days[days.length-1];
@@ -542,8 +573,8 @@ const cand=freeA().filter(p=>!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v
 let ent=roster.map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
 for(let k=0;k<n;k++){let best=null;
  for(const e of ent){if(!e.cut||e.to<F)continue;
-  for(const d of days){if(d<e.from||d>e.to)continue;
-   for(const add of cand){if(used.has(add.n))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;
+  for(const d of days){if(d<e.from||d>e.to||(d===e.from&&e.p.own<=0))continue;
+   for(const add of cand){if(used.has(add.n)||!plays(add,d))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;
     const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);
     if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,st,ne}}}}
  if(!best)break;ent=best.ne;used.add(best.add.n);moves.push({day:best.d,drop:best.e.p,add:best.add,st:best.st,gain:best.t-cur});cur=best.t}
@@ -555,7 +586,7 @@ function options(days){const F=days[0];const mine=team(ME).filter(p=>spots.has(p
   return `<div class="card" style="margin-top:14px"><h3>Best pickups for ${dayLbl(d)}${d==F?' (today)':''}</h3>${list.map(x=>`<div class="item"><div class="row2"><div><span class="nm">${esc(x.p.n)}</span>${pills(x.p)} <span class="mut">${esc(x.p.t)} · ${esc(x.p.p)}</span><div class="chips" style="margin-top:6px">${days.filter(y=>y>=d).map(y=>chip(x.p,y)).join('')}</div><div class="why">${x.g} game${x.g==1?'':'s'} from ${dayLbl(d)} to Sunday · value ${fmt(x.p.v)} · ${x.nw} next week${x.p.v<Math.max(23,RPL*0.72)?' · <span class="warn">weak player: only worth it for the extra game; drop him after</span>':''}${x.p.own==-1?' · waiver claim':' · free agent, add right away'}${low?` · vs ${esc(low.p.n)} ${x.pts-low.pts>=0?'+':''}${Math.round(x.pts-low.pts)}`:''}</div></div><span class="gain ${x.pts-(low?low.pts:0)>0?'':'mut'}">${Math.round(x.pts)}</span></div></div>`).join('')||'<p class="mut">Nobody worth adding plays that day.</p>'}</div>`}).join('')}
 function optimize(){const days=WEEKS[+$('sWeek').value],n=+$('sMoves').value,o=$('sOut');
 if(!team(ME).some(p=>spots.has(p.n))){o.innerHTML='<p class="mut">Tick at least one streaming spot.</p>';return}
-const {base,cur,moves,ent,F}=plan(days,n,spots);
+const {base,cur,moves,ent,F}=plan(days,n,spots,days===WEEKS[0]?weekTeam(ME):team(ME));
 if(!moves.length){o.innerHTML=`<p class="mut">No add beats your streaming spots that week. Projected ${Math.round(base)} points.</p>`+options(days);return}
 o.innerHTML=`<div class="big up">+${Math.round(cur-base)}</div><div class="mut" style="margin-bottom:10px">projected points · ${Math.round(base)} → ${Math.round(cur)}</div>`+moves.map(m=>{const add=ent.find(e=>e.p===m.add);const g=days.filter(d=>d>=add.from&&d<=add.to&&plays(m.add,d));const boost=g.length?g.reduce((s,d)=>s+oppF(m.add,d),0)/g.length-1:0;
 return `<div class="item"><div class="row2"><div><div class="mut" style="font-size:12px;font-weight:600;margin-bottom:2px">${m.day==F?'Now (before '+dayLbl(m.day)+' games)':'Before '+dayLbl(m.day)+' games'}</div><span class="mut">Drop</span> <span class="nm">${esc(m.drop.n)}</span>${pills(m.drop)}<br><span class="mut">Add</span> <span class="nm">${esc(m.add.n)}</span>${pills(m.add)} <span class="mut">${esc(m.add.t)}</span><div class="chips" style="margin-top:6px">${g.map(d=>chip(m.add,d)).join('')}</div><div class="why">${g.length} game${g.length==1?'':'s'} for you · value ${fmt(m.add.v)} · matchups ${boost>=0?'+':''}${Math.round(boost*100)}% vs average${m.add.v<Math.max(23,RPL*0.72)?' · <span class="warn">weak player, but his extra game makes it the smart move this week; drop him after</span>':''}${m.add.own==-1?` · <b>waiver claim</b>: put the claim in now, he joins you ${dayLbl(m.add.wvDay)} if no one ahead of you claims him`:''}${!m.drop._s&&m.drop.ros>m.add.ros*1.2+20?' · <span class="dn">worth more than him long-term</span>':''}</div></div><span class="gain">+${Math.round(m.gain)}</span></div></div>`}).join('')+
@@ -627,8 +658,10 @@ function playerCall(p){const pos=[],neg=[],neu=[];const own=p.own==ME?'me':p.own
  if(next7>=4)pos.push(`${next7} games in the next 7 days.`);else if(next7<=2)neg.push(`Only ${next7} game${next7==1?'':'s'} in the next 7 days.`);
  const po=teamPO(p.t);if(poDays.length){if(po>=avgPO+1)pos.push(`Strong playoff schedule: ${po} games in your playoff weeks (average ${fmt(avgPO)}).`);else if(po<=avgPO-1)neg.push(`Light playoff schedule: ${po} games in your playoff weeks (average ${fmt(avgPO)}).`)}
  /* the call */
+ const shotSignal=p.detail?.changes.find(x=>x[0]==='Shooting regression')?.[1]||0;
+ if(Math.abs(shotSignal)>=.5)(shotSignal>0?pos:neg).push(`After adjusting for shot mix and past accuracy, shooting regression changes his projection by ${signed(shotSignal)} points a game.`);
  const buyLow=(cold||p.fgD<=-3)&&!minDn&&(p.fgD<=-3&&p.volOK||(p.pj||0)>=p.f15+3||(p.a26||0)>=p.f15+3)&&p.dur>=0.7&&p.age<31&&p.v>=30;
- const sellHigh=hot&&(p.fgD>=3||(mates.length&&minUp)||p.age>=31||(p.pj&&p.pj<p.f15-4));
+ const sellHigh=hot&&(shotSignal<-.7||p.fgD>=3||(mates.length&&minUp)||p.age>=31||(p.pj&&p.pj<p.f15-4));
  let call,cls,line;
  if(own=='me'){
   if(p.i=='O'&&p.back&&p.back-R.today>21&&p.v<40){call='Hold (stash)';cls='mut';line='Out a while. Keep him if you have room; his value comes back when he does.'}
@@ -650,6 +683,49 @@ function playerCall(p){const pos=[],neg=[],neu=[];const own=p.own==ME?'me':p.own
   else if(minUp&&p.f7>=RPL){call='Watch';cls='warn';line='His role is growing. Keep an eye on him.'}
   else{call='Pass';cls='dn';line='Not good enough to use a roster spot on.'}}
  return {call,cls,line,pos,neg,neu,next7,po,own}}
+function depthPanel(p){
+ const d=p.detail;
+ if(!d)return '<p class="mut">No completed games available for this player on this team. Using the base projection.</p>';
+ const {all:a,recent:r,before:b}=d;
+ const numOrDash=v=>Number.isFinite(v)?fmt(v):'–';
+ const stat=(key,val,description)=>`<div class="kpi"><small>${key}</small><b>${val}</b><span>${description}</span></div>`;
+ const compare=(key,title,unit='')=>{
+   const old=b?.[key],now=r[key],ok=Number.isFinite(old)&&Number.isFinite(now);
+   return `<tr><td>${title}</td><td>${numOrDash(old)}${old!=null?unit:''}</td><td>${numOrDash(now)}${now!=null?unit:''}</td><td>${ok?signed(now-old):'–'}</td></tr>`;
+ };
+ const split=(title,x)=>x?`<tr><td>${esc(title)}</td><td>${x[0]}</td><td>${fmt(x[2])}</td><td>${fmt(x[1])}</td></tr>`:'';
+ const chartMax=Math.max(...d.series.map(x=>x[1]),1);
+ const consistency=a.n<8?'Early sample':d.sd/Math.max(1,a.fp)<.30?'Steady':d.sd/Math.max(1,a.fp)<.45?'Moderate':'Volatile';
+ const ledger=d.changes.slice().sort((x,y)=>Math.abs(y[1])-Math.abs(x[1]));
+ const row=(label,val)=>`<div class="row2"><span>${esc(label)}</span><b class="${val>.049?'up':val<-.049?'dn':'mut'}">${signed(val)}</b></div>`;
+ const card=(label,body)=>`<div class="card"><h3>${label}</h3>${body}</div>`;
+ const mateRows=d.splits.map(({mate,on,off})=>`<tr><td>${esc(mate.n)} ${pills(mate)}</td><td>${fmt(on[1])} (${on[0]})</td><td>${fmt(off[1])} (${off[0]})</td><td>${signed(off[1]-on[1])}</td></tr>`).join('');
+ return `<div class="depth">
+ <div class="row2"><h3>Behind the projection</h3><small class="mut">${esc(p.t)} · ${a.n} games through ${d.last} · up to 90 days</small></div>
+ <div class="kpis plk">${['Floor','Median','Ceiling'].map((t,i)=>stat(t,a.n>=5?fmt(d.range[i]):'–',['20th percentile','50th percentile','80th percentile'][i])).join('')}${stat('Consistency',consistency,'Std. deviation '+fmt(d.sd))}</div>
+ <div class="depthGrid">
+ ${card('Value per appearance',`<div class="row2"><span>Base projection</span><b>${fmt(d.base)}</b></div>
+ ${ledger.length?ledger.map(x=>row(...x)).join(''):'<p class="mut">Adjustments need 11 games and a recent appearance within 30 days.</p>'}
+ <div class="row2 total"><strong>Adjusted value</strong><b>${fmt(p.v)}</b></div>
+ <p class="why">Evidence weight ${ledger.length?pct(d.confidence):'0%'}. Smaller samples, limited minutes and injury reduce the adjustment. Figures are rounded.</p>
+ <div class="row2"><b>Last ${d.series.length} games</b><small class="mut">Fantasy points</small></div>
+ <div class="spark">${d.series.map(([date,fp,min,start,late])=>`<div title="${date} · ${fp} FP · ${min} min · ${start?'Starter':'Bench'}${late?' · Late blowout':''}"><small>${fp}</small><i style="height:${Math.max(2,fp/chartMax*70)}px;opacity:${start?1:.45}"></i></div>`).join('')}</div>
+ <p class="why">Oldest to newest. Solid bars are starts. Faded bars are bench games.</p>
+ <details><summary>Game log</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Role</th><th>Min</th><th>FP</th></tr></thead><tbody>${d.series.slice().reverse().map(([date,fp,min,start,late])=>`<tr><td>${date}</td><td>${start?'Start':'Bench'}${late?' · late blowout':''}</td><td>${min}</td><td>${fp}</td></tr>`).join('')}</tbody></table></div></details>`)}
+ ${card('Role and efficiency',`<div class="scroll"><table><thead><tr><th>Per game</th><th>Prior ${b?.n||0}</th><th>Last ${r.n}</th><th>Change</th></tr></thead><tbody>
+ ${[['min','Minutes'],['starts','Starts'],['usg','Est. usage','%'],['ts','True shooting','%'],['fga','Shots'],['fta','Free throws attempted'],['ast','Assists'],['creation','Est. created shots'],['reb','Rebounds'],['misses','Est. misses on court'],['share','Est. rebound share','%'],['tov','Turnovers'],['stocks','Steals + blocks'],['ppm','Points per minute']].map(x=>compare(...x)).join('')}
+ </tbody></table></div>
+ <p class="why">${d.projectedTS!=null?`Expected true shooting at this shot mix is ${fmt(d.projectedTS)}%, versus ${fmt(r.ts)}% recently. `:''}${b&&Math.abs(r.starts/r.n-b.starts/b.n)>.35?'The starting rotation has shifted.':''}</p>
+ <details><summary>How these estimates work</summary><p>Starts are totals. Rates change in percentage points. Usage estimates the share of team plays ending in a shot, free throws or turnover. Created shots divide assists by estimated teammate shooting percentage. Misses use both teams’ missed field goals scaled by minutes. These are box score estimates, not tracked passes or individual rebound chances.</p><p>True shooting uses points divided by twice the sum of field goal attempts and 0.44 × free throw attempts. Two-point, three-point and free throw accuracy each regress separately toward prior shooting and a league baseline.</p></details>`)}
+ ${card('Rotation and workload',`<div class="scroll"><table><thead><tr><th>Situation</th><th>Games</th><th>Min</th><th>FP</th></tr></thead><tbody>
+ ${split('Starter',d.role[0])}${split('Bench',d.role[1])}${split('Second night',d.b2b)}${split('Late blowout',d.late[0])}${split('Other games',d.late[1])}</tbody></table></div>
+ <p class="why">A late blowout means a recorded play in the last six minutes with the lead staying at 20+ through the finish. Figures cover the full game.</p>
+ <p>${d.minutes7} minutes over the seven days ending ${d.last}. ${d.absences[1]} team games missed since the first appearance in this sample, including ${d.absences[0]} stretches of two or more. Longest gap was ${d.absences[2]}.</p>
+ <p class="why">Gaps include rest and coach decisions. Availability uses this season (${pct(p.r27)}) and last season (${p.r26==null?'unavailable':pct(p.r26)}). Estimated games left to play · ${Math.round(p.da*p.left)} of ${p.left}.</p>`)}
+ ${card('Teammate impact',mateRows?`<div class="scroll"><table><thead><tr><th>Teammate</th><th>With</th><th>Without</th><th>Δ FP</th></tr></thead><tbody>${mateRows}</tbody></table></div>
+ <p class="why">Average fantasy points with game counts in parentheses. Compares games played together to games the teammate missed after their first appearance. Minimum four together and two apart. Small splits can reflect schedule or rotation changes.</p>`:'<p class="mut">No teammate has four games together and two apart yet.</p>')}
+ </div></div>`;
+}
 function renderPlayer(name){const o=$('plOut');const p=P.find(x=>x.n.toLowerCase()==String(name).toLowerCase());if(!p){o.innerHTML='';return}
  const c=playerCall(p);const ownTxt=c.own=='me'?'On your team':c.own=='other'?'On '+esc(TEAMS[p.own]):p.own==-1?'On waivers until '+dayLbl(p.wvDay):'Free agent';
  const st=(l,v,sub)=>`<div class="kpi"><small>${l}</small><b>${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
@@ -661,6 +737,7 @@ function renderPlayer(name){const o=$('plOut');const p=P.find(x=>x.n.toLowerCase
   <div><h3 style="font-size:14px">Why it looks good</h3>${c.pos.length?'<ul class="rs">'+c.pos.map(x=>`<li class="up">${x}</li>`).join('')+'</ul>':'<p class="mut">Nothing stands out.</p>'}</div>
   <div><h3 style="font-size:14px">Concerns</h3>${c.neg.length?'<ul class="rs">'+c.neg.map(x=>`<li class="dn">${x}</li>`).join('')+'</ul>':'<p class="mut">None right now.</p>'}</div></div>
  ${c.neu.length?'<ul class="rs" style="margin-top:8px">'+c.neu.map(x=>`<li class="mut">${x}</li>`).join('')+'</ul>':''}
+ ${depthPanel(p)}
  <h3 style="font-size:14px;margin-top:16px">Next 7 days</h3><div class="chips">${days.map(d=>chip(p,d)||`<span class="chip" style="opacity:.45">${dayLbl(d).split(' ')[0]} –</span>`).join('')}</div>
  <div class="grid" style="margin-top:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
   <div class="card" style="box-shadow:none"><h3 style="font-size:14px">Form at a glance</h3>${(()=>{const rows=[['Last 7 days',p.f7],['Last 15 days',p.f15],['Last 30 days',p.f30],['This season',p.f],['Last season',p.g26?p.a26:0],['ESPN projection',p.pj],['Site value',p.v]].filter(r=>r[1]>0);const mx=Math.max(...rows.map(r=>r[1]),1);return rows.map(([l,v])=>`<div style="display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;margin:6px 0;font-size:13px"><span class="mut">${l}</span><div class="meter" style="margin:0;width:100%;max-width:none"><i style="width:${Math.round(v/mx*100)}%"></i></div><b style="text-align:right">${fmt(v)}</b></div>`).join('')})()}</div>
@@ -778,17 +855,97 @@ function renderTeams(){const ids=R.teams.map(t=>t[0]);$('tmTabs').innerHTML=ids.
 $('tmTabs').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{tmT=+b.dataset.t;renderTeams()}));const d=WEEKS[0];
 $('tmT').innerHTML='<thead><tr><th>Player</th><th>Value</th><th>Season</th><th>Last 15</th><th>Min</th><th>Games played</th><th>This week</th><th>Rest of season</th></tr></thead><tbody>'+team(tmT).sort((a,b)=>b.ros-a.ros).map(p=>`<tr><td><span class="nm">${esc(p.n)}</span>${pills(p)}<span class="sub">${esc(p.t)} · ${esc(p.p)}${p.age?' · age '+p.age:''}</span></td><td><b>${p.i=='O'?'out':fmt(p.v)}</b></td><td>${fmt(p.f)}</td><td class="${p.f15>p.f+3?'up':p.f15&&p.f15<p.f-3?'dn':''}">${p.f15?fmt(p.f15):'–'}</td><td class="${p.m7>p.m+3?'up':p.m7&&p.m7<p.m-3?'dn':''}">${fmt(p.m7||p.m)}</td><td class="${p.r27<.8?'dn':''}">${pct(p.r27)}${p.r26!=null?` <span class="mut">/ ${pct(p.r26)} last yr</span>`:''}</td><td><div class="chips" style="justify-content:flex-end">${d.map(x=>chip(p,x)).join('')||'<span class="mut">–</span>'}</div></td><td>${Math.round(p.ros)}</td></tr>`).join('')+'</tbody>'}
 
-/* do next */
+function nextPlan(items,days,left){
+ const panel=$('gamePlan'),day=days[0],roster=weekTeam(ME);
+ if(!days.length){panel.innerHTML='';$('lineupPlan').innerHTML='';return}
+ const my=sim(roster,days);
+ const theirs=OPP?sim(weekTeam(OPP),days):null;
+ const pl=left&&OPP?plan(days,Math.min(left,3),spots,roster):{base:my.tot,cur:my.tot,moves:[]};
+ const gains=pl.cur-pl.base,first=pl.moves[0];
+ const daily=(r,d)=>{
+   const choices=r.filter(p=>plays(p,d)).map(p=>({p,v:gameVal(p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+   const slots=lineup(choices).own;
+   return {starts:slots.map(i=>choices[i]),bench:choices.filter((_,i)=>!slots.includes(i))};
+ };
+ const planned=d=>pl.ent?pl.ent.filter(e=>e.from<=d&&e.to>=d).map(e=>e.p):roster;
+ const schedule=days.map(d=>daily(planned(d),d));
+ const labels=['PG','SG','SF','PF','C','G','F','UTIL','UTIL','UTIL'];
+ let report='';
+ if(OPP){
+   const margin=PNOW(ME)+my.tot-PNOW(OPP)-theirs.tot;
+   const oppLeft=Math.max(0,R.lim-(FIN?0:(R.teams.find(t=>t[0]==OPP)?.[5]||0)));
+   const cuts=new Set(weekTeam(OPP).filter(p=>!p.i).sort((a,b)=>a.v-b.v).slice(0,2).map(p=>p.n));
+   const reply=oppLeft?planFor(OPP,days,Math.min(3,oppLeft),cuts,new Set(pl.moves.map(m=>m.add.n))):null;
+   const counter=reply?reply.cur-reply.base:0;
+   const sd=Math.sqrt(my.vr+theirs.vr)||1;
+   const odds=m=>Phi(m/sd)<.01?'&lt;1%':Phi(m/sd)>.99?'&gt;99%':pct(Phi(m/sd));
+   const scenario=(title,m)=>`<div class="kpi"><small>${title}</small><b>${odds(m)}</b><span>${m<0?'Behind by ':'Ahead by '}${fmt(Math.abs(m))} pts</span></div>`;
+   const risk=theirs.out.map((o,i)=>({d:o.d,gap:o.pts-my.out[i].pts})).sort((a,b)=>b.gap-a.gap)[0];
+   report=`<div class="row2"><h3>How to beat ${esc(TEAMS[OPP])}</h3><b>${left} pickups left</b></div>
+   <div class="kpis plk">${scenario('No moves',margin)}${scenario('Your plan',margin+gains)}${scenario('If they respond',margin+gains-counter)}</div>
+   <p class="why">Estimated win chances with the same scoring uncertainty in each scenario. Your plan uses ${pl.moves.length} pickup${pl.moves.length===1?'':'s'} for +${fmt(gains)} points. ${esc(TEAMS[OPP])} could gain ${fmt(counter)} with ${reply?.moves.length||0} other pickups. Both plans consider up to three moves. Live scoring waits for ESPN’s official totals.</p>
+   ${risk.gap>0?`<p><b>Watch ${dayLbl(risk.d)}.</b> Before moves, they project to outscore you by ${fmt(risk.gap)} that day. ${my.out.find(x=>x.d===risk.d).open} lineup slots are open.</p>`:''}`;
+   if(!left)items.push(['now','No pickups left. Optimize your starters each day.','Use the daily lineups below and check injury reports before games lock.']);
+   else if(!first)items.push(['now','Hold your pickups for now.',spots.size?'No tested swap adds more than one point with your selected drops. Check again after an injury update.':'Select players you would move in Streaming to unlock pickup suggestions.']);
+   else if(first.day>day)items.push(['now',`Keep your current starters for ${dayLbl(day)}.`,`Your first planned lineup change is ${dayLbl(first.day)}. Check waiver deadlines now with ${left-pl.moves.length} unused pickup${left-pl.moves.length===1?'':'s'} in this plan.`]);
+ }else report='<h3>Bye week</h3><p>Use the break to review injuries and next week’s schedule.</p>';
+ let current=roster;
+ for(const m of pl.moves){
+   const remaining=days.filter(d=>d>=m.day);
+   const replace=add=>current.map(p=>p.n===m.drop.n?add:p);
+   const base=sim(current,remaining).tot;
+   const gain=p=>sim(replace(p),remaining).tot-base;
+   const reserve=freeA().filter(p=>!p.i&&p.own===0&&plays(p,m.day)&&!pl.moves.some(x=>x.add.n===p.n))
+     .map(p=>({p,pts:gain(p)})).filter(x=>x.pts>1).sort((a,b)=>b.pts-a.pts)[0];
+   const starts=days.filter((d,i)=>d>=m.day&&schedule[i].starts.some(x=>x?.p.n===m.add.n));
+   const lost=m.drop.v-m.add.v;
+   const note=lost>2?` This costs ${fmt(lost)} in per-game value. Consider holding if you need him long term.`:'';
+   const claim=m.add.own===-1 && (m.add.wvDay==null||m.day===m.add.wvDay);
+   const action=claim?'Check claim now':m.add.own===-1?'Add if unclaimed':'Add';
+   items.push([claim||m.day===day?'now':'week',`${action} · ${m.add.n} for ${m.drop.n} on ${dayLbl(m.day)}`,
+     `${signed(gain(m.add))} points over the remaining matchup before later moves. Planned starts · ${starts.map(dayLbl).join(', ')||'none'}.${note}${m.add.own===-1?' Check the waiver deadline and claim priority.':''}${reserve?` Backup if unavailable · ${reserve.p.n} (${signed(reserve.pts)} if kept). Recheck later moves after a swap.`:''}`]);
+   current=replace(m.add);
+ }
+ const crunch=schedule.findIndex(x=>x.bench.length>0);
+ if(crunch>=0){
+   const {bench,starts}=schedule[crunch];
+   const backup=bench[0];
+   const lowest=starts.filter(Boolean).filter(x=>daily(planned(days[crunch]).filter(p=>p!==x.p),days[crunch]).starts.some(y=>y?.p===backup.p)).sort((a,b)=>a.v-b.v)[0];
+   if(lowest)items.push([crunch?'week':'now',`Set ${dayLbl(days[crunch])} before tip-off. Start ${lowest.p.n} over ${backup.p.n}.`,
+     `Projected ${fmt(lowest.v)} vs ${fmt(backup.v)} points. If ${lowest.p.n} sits, move ${backup.p.n} into the starting lineup.`]);
+ }
+ const watch=new Set();
+ days.forEach((d,i)=>{
+   const active=planned(d);
+   for(const x of schedule[i].starts.filter(Boolean)){
+     const p=x.p;
+     if(!p.i||watch.has(p.n))continue;
+     watch.add(p.n);
+     const sub=daily(active.filter(q=>q!==p),d).starts.find(y=>y&&!schedule[i].starts.some(z=>z?.p.n===y.p.n));
+     items.push([i===0?'now':'week',`Confirm ${p.n} before ${dayLbl(d)} games.`,
+       `${p.i==='O'?'Projected return '+dayLbl(p.back):'Day-to-day'}. If he sits, ${sub?'start '+sub.p.n+' instead and rearrange eligible slots.':'there is no extra eligible bench player to cover him.'} About ${fmt(Math.max(0,x.v-(sub?.v||0)))} projected points at risk.`]);
+   }
+ });
+ const lineupDays=days.map((d,i)=>{
+   const {starts,bench}=schedule[i],active=starts.filter(Boolean);
+   const score=active.reduce((s,x)=>s+x.v,0);
+   return `<details ${i===0?'open':''}><summary>${dayLbl(d)} · ${active.length} starters · ${Math.round(score)} pts</summary>
+   <div class="lineSlots">${starts.map((x,j)=>x?`<div><small>${labels[j]}</small> ${esc(x.p.n)}${x.p.i?' *':''} <b>${fmt(x.v)}</b></div>`:'').join('')}</div>
+   ${bench.length?`<p>Bench · ${bench.map(x=>esc(x.p.n)+' ('+fmt(x.v)+')').join(', ')}</p>`:''}</details>`;
+ }).join('');
+ panel.innerHTML=`${report}<div class="bar"><a href="#stream">Change drop options</a><a href="#week">See matchup</a><a href="#make">Find trades</a></div>`;
+ $('lineupPlan').innerHTML=`<h3>Daily starters</h3><p class="why">Assumes the proposed pickups go through. Check starred players before tip-off. Set these manually on ESPN.</p>${lineupDays}`;
+}
+
 function renderNext(){const items=[],left=Math.max(0,R.lim-ACQ),d0=WEEKS[0];
-const tag=(t,c)=>`<span class="pill ${c}" style="margin:0 8px 0 0">${t}</span>`;
-if(d0.length){const day=d0[0];const me=sim(team(ME),[day]).out[0];
- const pl=left?plan(d0,Math.min(left,3),spots):{moves:[]};const first=pl.moves.filter(m=>m.day==day);
- if(me.open&&first.length)first.forEach(m=>items.push(['now',`Before ${dayLbl(day)} games: drop ${m.drop.n}, add ${m.add.n} (${m.add.t}).`,`Fills an empty lineup spot. About +${Math.round(m.gain)} points this week. Matchup: ${(G[m.add.t]&&G[m.add.t][day])?(G[m.add.t][day].h?'vs ':'@ ')+G[m.add.t][day].o:''}.`]));
- else if(me.open&&!left)items.push(['now',`${dayLbl(day)}: ${me.open} empty lineup spot${me.open>1?'s':''}, but no pickups left this matchup.`,'Nothing to do but set your lineup.']);
- else if(!me.open)items.push(['now',`${dayLbl(day)}: your lineup is full (${me.n} players with games).`,'Just make sure the right 10 are starting.']);
- const later=pl.moves.filter(m=>m.day!=day);if(later.length)items.push(['week',`Streaming plan for the rest of this week: ${later.map(m=>dayLbl(m.day)+': '+m.drop.n+' → '+m.add.n).join('; ')}.`,`Together about +${Math.round(later.reduce((s,m)=>s+m.gain,0))} more points. Uses ${later.length} of your ${left} pickups left.`]);
- const dtd=team(ME).filter(p=>p.i=='D'&&plays(p,day));if(dtd.length)items.push(['now',`Check ${dtd.map(p=>p.n).join(', ')} before tip-off on ${dayLbl(day)}.`,'Listed day-to-day. If ruled out, swap in a bench player who plays.']);}
-const outs=team(ME).filter(p=>p.i=='O'&&p.n!='Jimmy Butler III');outs.forEach(p=>{const back=dayLbl(p.back),mg=p.missG||0;
+nextPlan(items,d0,left);
+const signals=freeA().filter(p=>!p.i&&p.own===0&&p.detail?.changes.length&&p.detail.confidence>=.5&&p.detail.recent.min>=24&&p.detail.recent.usg>=p.detail.before.usg+2&&p.detail.recent.min>p.detail.before.min+2&&p.v>=RPL*.85)
+ .sort((a,b)=>b.v-a.v);
+if(signals.length){
+ const p=signals[0],{before:b,recent:r}=p.detail;
+ items.push(['week',`Watch ${p.n} for a lasting role increase.`,`In his last seven games, minutes rose from ${fmt(b.min)} to ${fmt(r.min)} and estimated usage from ${fmt(b.usg)}% to ${fmt(r.usg)}%. Check his next start before committing a pickup.`]);
+}
+const outs=weekTeam(ME).filter(p=>p.i=='O'&&p.n!='Jimmy Butler III');outs.forEach(p=>{const back=dayLbl(p.back),mg=Object.keys(G[p.t]||{}).filter(d=>+d>=firstOpen&&+d<p.back).length;
  const hold=p.v>=RPL+2&&mg<=8,drop=mg>=20&&p.v<RPL+6;
  items.push([hold?'week':'week',`${p.n}: ${p.retWhy||'out'}. Expected back around ${back} (about ${mg} game${mg==1?'':'s'} missed).`,hold?`Hold him. He's worth ${fmt(p.v)} a game when healthy, well above a streamer. Until then, his spot isn't scoring, so use your other streaming spots harder.`:drop?`He'll miss a long stretch and isn't much better than a streamer when back. Dropping him for a streamer is reasonable.`:`Hold for now; worth ${fmt(p.v)} a game when back. If the timeline slips, consider streaming his spot.`])});
 /* minutes watch: a role change shows up in minutes before it shows in season averages */
@@ -806,8 +963,9 @@ const sh=team(ME).filter(p=>!p.i&&p.f15>=p.v+3).sort((a,b)=>(b.f15-b.v)-(a.f15-a
 if(sh)items.push(['trade',`Sell-high candidate: ${sh.n}.`,`Producing ${fmt(sh.f15)} over the last 15 days against a true level near ${fmt(sh.v)}. Shop him while his numbers look best.`]);
 if(WEEKS[1].length){const g=p=>WEEKS[1].filter(d=>plays(p,d)).length;const mine=team(ME).filter(p=>p.i!='O').reduce((s,p)=>s+g(p),0);
  const fa=freeA().filter(p=>!p.i).map(p=>({p,s:g(p)*p.v})).sort((a,b)=>b.s-a.s).slice(0,3);
- items.push(['plan',`Next week (${dayLbl(WEEKS[1][0])} – ${dayLbl(WEEKS[1][WEEKS[1].length-1])}): your healthy players have ${mine} games.`,`Best free agents for that week: ${fa.map(x=>x.p.n+' ('+g(x.p)+' games)').join(', ')}. Save a couple of pickups for Monday.`])}
-if(R.deadline&&R.deadline-Date.now()<21*DAY)items.push(['trade','Trade deadline is close.',`It's ${new Date(R.deadline).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`]);
+ items.push(['plan',`Next week (${dayLbl(WEEKS[1][0])} – ${dayLbl(WEEKS[1][WEEKS[1].length-1])}): your healthy players have ${mine} games.`,`Best free agents for that week: ${fa.map(x=>x.p.n+' ('+g(x.p)+' games)').join(', ')}. Your pickup limit resets at the start of the matchup.`])}
+if(R.deadline>Date.now()&&R.deadline-Date.now()<21*DAY)items.push(['trade','Trade deadline is close.',`It's ${new Date(R.deadline).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`]);
+items.sort((a,b)=>['now','week','trade','plan'].indexOf(a[0])-['now','week','trade','plan'].indexOf(b[0]));
 const lab={now:['Now','pO'],week:['This week','pD'],trade:['Trades','pW'],plan:['Plan ahead','pW']};
 let done={};try{done=JSON.parse(localStorage.getItem('hl-done'+(MINE?'':'-'+ME)))||{}}catch(e){}
 $('nxList').innerHTML=items.length?items.map(([k,t,s])=>{const id=R.today+':'+t;return `<label class="ck" style="align-items:flex-start;padding:12px 4px;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${esc(id)}" ${done[id]?'checked':''} style="margin-top:3px"><span><span class="pill p${lab[k][1].slice(1)}" style="margin:0 8px 0 0">${lab[k][0]}</span><span class="nm" style="${done[id]?'text-decoration:line-through;color:var(--mut)':''}">${esc(t)}</span><span class="sub" style="margin-top:4px;font-size:13px">${esc(s)}</span></span></label>`}).join(''):'<p class="mut">Nothing to do right now.</p>';
@@ -831,9 +989,9 @@ function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.inn
  el.innerHTML=`<h3>Matchup outlook vs ${esc(TEAMS[OPP])}</h3><div class="kpis" style="margin-bottom:12px"><div class="kpi"><small>Win chance</small><b class="${p1>=.5?'up':'dn'}">${Math.round(p1*100)}%</b><span>if both of you stream well</span></div><div class="kpi"><small>Win chance, no moves</small><b>${Math.round(p0*100)}%</b><span>rosters as they are</span></div><div class="kpi"><small>Their pickups left</small><b>${opLeft}</b><span>${opAcq} of ${R.lim} used</span></div><div class="kpi"><small>Their best streams</small><b>${oGain>0?'+'+Math.round(oGain):'0'}</b><span>points they can add</span></div></div>
  ${opPlan.moves.length?`<p class="why" style="margin-top:0">Their likely adds: ${opPlan.moves.map(m=>esc(dayLbl(m.day)+': '+m.add.n)).join(', ')}. ${myLeft&&mGain>0?`Your plan on the Streaming tab adds about ${Math.round(mGain)}.`:''}</p>`:''}
  <div class="scroll"><table><thead><tr><th>Day</th><th>Yours playing</th><th>Theirs playing</th><th>You (running)</th><th>Them (running)</th><th>Margin</th></tr></thead><tbody>${rows}</tbody></table></div>`}
-function planFor(tid,days,n,sp){const F=days[0],Lst=days[days.length-1];const cand=freeA().filter(p=>!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,30);
+function planFor(tid,days,n,sp,exclude=new Set()){const F=days[0],Lst=days[days.length-1];const cand=freeA().filter(p=>!exclude.has(p.n)&&!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,30);
  let ent=weekTeam(tid).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
- for(let k=0;k<n;k++){let best=null;for(const e of ent){if(!e.cut||e.to<F)continue;for(const d of days){if(d<e.from||d>e.to)continue;for(const add of cand){if(used.has(add.n))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,ne}}}}
+ for(let k=0;k<n;k++){let best=null;for(const e of ent){if(!e.cut||e.to<F)continue;for(const d of days){if(d<e.from||d>e.to||(d===e.from&&e.p.own<=0))continue;for(const add of cand){if(used.has(add.n)||!plays(add,d))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,ne}}}}
  if(!best)break;ent=best.ne;used.add(best.add.n);moves.push({day:best.d,add:best.add,drop:best.e.p});cur=best.t}return{base,cur,moves}}
 
 /* playoff planner */
