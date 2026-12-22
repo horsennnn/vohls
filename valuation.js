@@ -49,3 +49,5 @@ function refineValues(players, profiles, asOf) {
     p.v+=delta;
   }
 }
+
+if(typeof module!=='undefined')module.exports=refineValues;

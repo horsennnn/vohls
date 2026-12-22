@@ -209,9 +209,16 @@ def main():
         refresh(prev, out, j)
     except Exception as error:
         print('Box score update unavailable', type(error).__name__)
-        for key in ('depth', 'depthAt', 'boxCache'):
+        for key in ('depth', 'depthAt', 'boxCache', 'finals'):
             if key in prev:
                 out[key] = prev[key]
+    try:
+        from tracker import update
+        update(prev,out)
+    except Exception as error:
+        print('Forecast update unavailable', type(error).__name__)
+        if prev.get('accuracy'):
+            out['accuracy']=prev['accuracy']
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30
     json.dump(out, open(out_path, 'w'), separators=(',', ':'))
     print('ok', len(rows), 'players', 'live score', [c for c in live if ME in (c[0], c[2])])

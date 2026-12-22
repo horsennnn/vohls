@@ -56,7 +56,7 @@ def pack(x):
 def refresh(prev, out, fetch):
     now = out['gen']
     if prev.get('depth') and now-prev.get('depthAt',0)<600000 and prev.get('live_teams')==out['live_teams']:
-        for k in ('depth','depthAt','boxCache'):
+        for k in ('depth','depthAt','boxCache','finals'):
             out[k]=prev.get(k)
         return
     games = json.loads(gzip.decompress(Path(__file__).with_name('season.gz').read_bytes()))
@@ -82,6 +82,12 @@ def refresh(prev, out, fetch):
     extra={k:v for k,v in extra.items() if (today-dt.date.fromisoformat(v[0])).days<=90}
     games.update(extra)
     games={k:v for k,v in games.items() if (today-dt.date.fromisoformat(v[0])).days<=90}
+    finals={}
+    for date,teams in games.values():
+        if (today-dt.date.fromisoformat(date)).days<=7:
+            for team,lines in teams.items():
+                finals.setdefault(date,{})[team]={n:r[1] for n,r in lines.items()}
+    out['finals']=finals
     out['depth']=profiles(games,out)
     out['boxCache']=base64.b64encode(pack(extra)).decode()
     out['depthAt']=now
