@@ -57,9 +57,10 @@ const b2b=(p,d)=>plays(p,d)&&plays(p,d-1);
 P.forEach(p=>{const n=NEWS[p.n];p.b2bSit=!!(n&&/back-to-back/i.test(n.t)&&/(sit|rest|out|management|won't play|will not play)/i.test(n.t))});
 const restF=(p,d)=>!b2b(p,d)?1:p.b2bSit?0:p.age>=33?0.75:p.age>=30?0.92:1;
 const per=(p,d)=>{if(d==null)return p.i=='O'?0:p.v;if(p.i=='O'&&d<p.back)return 0;let v=p.v;if(p.i=='D'&&d==firstOpen)v*=p.q;return v};
-const gameVal=(p,d)=>per(p,d)*oppF(p,d)*restF(p,d);
+const context=(typeof module==="undefined"?contextualize:require("./forecast.js"))(R,P,G,NEWS,firstOpen,oppF);
+const gameVal=(p,d)=>per(p,d)*oppF(p,d)*restF(p,d)*context.adjust(p,d);
 
-return {P,D,G,plays,oppF,NEWS,b2b,restF,per,gameVal,outlook};
+return {P,D,G,plays,oppF,NEWS,b2b,restF,per,gameVal,outlook,context};
 }
 
 if(typeof module!=='undefined'){

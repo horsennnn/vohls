@@ -71,3 +71,29 @@ def archive(prev,out,get_rosters):
         if len(rows)>=len(teams)*7:rosters[str(period)]=rows
     except Exception:
         pass
+
+
+def season_context(prev,out,league):
+    # Completed head-to-head games only. Exclude unpaired bye teams.
+    games=[]
+    for m in league['schedule']:
+        a,b=m.get('home'),m.get('away')
+        if not a or not b or m['matchupPeriodId']>=out['cmp']:continue
+        if m.get('playoffTierType','NONE')!='NONE':continue
+        if a.get('totalPoints') is None or b.get('totalPoints') is None:continue
+        games.append([m['matchupPeriodId'],a['teamId'],a['totalPoints'],b['teamId'],b['totalPoints']])
+    out['completed']=games or prev.get('completed',[])
+    old={r[0]:r for r in (v.split('|') for v in prev.get('rows','').splitlines())}
+    changes=prev.get('nbaChanges',{}).copy()
+    recovered=prev.get('recovered',{}).copy()
+    for line in out['rows'].splitlines():
+        row=line.split('|')
+        name=row[0]
+        if name not in old:continue
+        before=old[name]
+        if row[1]!=before[1] and before[1] and row[1]:
+            changes[name]=[out['today'],before[1],row[1],float(before[8] or 0),float(before[4] or 0)]
+        if before[3]=='O' and row[3]!='O':
+            recovered[name]=[out['today'],prev.get('depth',{}).get(name,{}).get('last')]
+    out['nbaChanges']={k:v for k,v in changes.items() if out['today']-v[0]<=35}
+    out['recovered']={k:v for k,v in recovered.items() if out['today']-v[0]<=14}
