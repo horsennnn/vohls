@@ -221,7 +221,7 @@ def main():
             out['accuracy']=prev['accuracy']
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30
     json.dump(out, open(out_path, 'w'), separators=(',', ':'))
-    print('ok', len(rows), 'players', 'live score', [c for c in live if ME in (c[0], c[2])])
+    print('League refresh complete')
 
 
 if __name__ == '__main__':

@@ -27,22 +27,30 @@ jobs:
           git config --global user.name "vohls-bot"
           git config --global user.email "vohls-bot@users.noreply.github.com"
           REMOTE="https://x-access-token:${TOKEN}@github.com/${REPO}"
-          git fetch -q origin data && git show origin/data:data.json > data.json 2>/dev/null || true
-          end=$((SECONDS+3420)); last=""; lastMain=0
+          git fetch -q origin refs/heads/data
+          if git cat-file -e FETCH_HEAD:league.bin 2>/dev/null; then
+            git show FETCH_HEAD:league.bin > "$RUNNER_TEMP/league.bin"
+            node seal.cjs open "$RUNNER_TEMP/league.bin" data.json
+          else
+            # First migration from the legacy feed
+            git show FETCH_HEAD:data.json > data.json
+          fi
+          publish_snapshot() {
+            dest=$(mktemp -d)
+            node seal.cjs seal data.json "$dest/league.bin"
+            git -C "$dest" init -q -b data
+            git -C "$dest" add league.bin
+            git -C "$dest" commit -qm "Encrypted snapshot"
+            git -C "$dest" push -q -f "$REMOTE" data
+          }
+          publish_snapshot
+          end=$((SECONDS+3420)); last=""
           while :; do
             if python3 pull.py data.json; then
-              h=$(python3 -c "import json,hashlib;d=json.load(open('data.json'));[d.pop(k,None) for k in ('gen','agesAt','newsAt')];print(hashlib.md5(json.dumps(d,sort_keys=True).encode()).hexdigest())")
+              h=$(python3 -c "import json,hashlib;d=json.load(open('data.json'));[d.pop(k,None) for k in ('gen','agesAt','newsAt')];print(hashlib.sha256(json.dumps(d,sort_keys=True).encode()).hexdigest())")
               if [ "$h" != "$last" ]; then
-                # fast lane: one-commit 'data' branch the site reads every minute (no site rebuild needed)
-                rm -rf /tmp/dw && mkdir /tmp/dw && cp data.json /tmp/dw/ && (cd /tmp/dw && git init -q -b data && git add data.json && git commit -q -m "League data" && git push -q -f "$REMOTE" data) && last=$h || echo "data push failed"
-              fi
-              # slow lane: copy on the main branch every 10 minutes as a backup
-              if [ $((SECONDS-lastMain)) -ge 600 ]; then
-                cp data.json /tmp/keep.json
-                git fetch -q origin main && git reset -q --hard origin/main && cp /tmp/keep.json data.json
-                git add data.json
-                if ! git diff --cached --quiet; then git commit -q -m "Refresh league data" && git push -q origin HEAD:main || echo "main push failed"; fi
-                lastMain=$SECONDS
+                publish_snapshot
+                last=$h
               fi
             fi
             [ $((SECONDS+70)) -lt $end ] || break
