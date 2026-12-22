@@ -28,6 +28,20 @@ def j(url, headers=None, auth=False, tries=3):
             time.sleep(1.5)
 
 
+def projected_returns(report):
+    dates = {}
+    for team in report.get('injuries') or []:
+        for injury in team.get('injuries') or []:
+            name = (injury.get('athlete') or {}).get('displayName')
+            date = (injury.get('details') or {}).get('returnDate')
+            if name and isinstance(date, str):
+                try:
+                    dates[name] = datetime.date.fromisoformat(date).isoformat()
+                except ValueError:
+                    continue
+    return dates
+
+
 def pf(st, lim):
     return {'x-fantasy-filter': json.dumps({'players': {'filterStatus': {'value': st}, 'filterSlotIds': {'value': list(range(12))},
             'sortPercOwned': {'sortPriority': 1, 'sortAsc': False}, 'limit': lim}})}
@@ -172,6 +186,12 @@ def main():
             nw = [x for x in ex.map(news, inj) if x]
         news_at = now_ms
 
+    returns = prev.get('returns', {})
+    if news_at != prev.get('newsAt') or 'returns' not in prev:
+        report = j('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries', tries=1)
+        if report.get('injuries'):
+            returns = projected_returns(report)
+
     base_dt = datetime.datetime.fromtimestamp(first / 1000, TZ) if first else datetime.datetime.now(TZ)
     mid = base_dt.replace(hour=0, minute=0, second=0, microsecond=0)
     tx = lambda t: ((t.get('transactionCounter') or {}).get('matchupAcquisitionTotals') or {}).get(str(cmp), 0)
@@ -181,7 +201,7 @@ def main():
            'teams': [[t['id'], t['name'], t['record']['overall']['wins'], t['record']['overall']['losses'], round(t['record']['overall']['pointsFor']), tx(t)] for t in lg['teams']],
            'weeks': {'map': mp, 'cur': (mp.get(str(cmp)) or [cmp])[0], 'monday': today - mid.weekday(),
                      'po': sorted({m['matchupPeriodId'] for m in lg['schedule'] if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'})},
-           'news': '\n'.join(nw), 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
+           'news': '\n'.join(nw), 'returns': returns, 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
            'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
            'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud', 'live_teams': sorted(x for x in live_teams if x), 'pre': pre}
     assert len(rows) > 100 and len(out['teams']) >= 6 and all(len(r.split('|')) == 20 for r in rows) and len(sch) >= 30

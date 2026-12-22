@@ -508,10 +508,22 @@ function route(){const h=location.hash.slice(1),id=SECS.some(s=>s[0]==h)?h:'next
 addEventListener('hashchange',route);route();
 
 /* week */
-const schedTable=(r,d)=>'<thead><tr><th>Player</th>'+d.map(x=>`<th>${dayLbl(x).split(' ')[0]}</th>`).join('')+'<th>Value</th></tr></thead><tbody>'+r.slice().sort((a,b)=>per(b)-per(a)).map(p=>`<tr><td><span class="nm">${esc(p.n)}</span>${pills(p)}</td>${d.map(x=>`<td>${chip(p,x)||'<span class="mut">–</span>'}</td>`).join('')}<td>${p.i=='O'?'<span class="mut">out</span>':fmt(p.v)}</td></tr>`).join('')+'</tbody>';
+// Use league calendar dates for this matchup only. Leave long-term valuations intact.
+const leagueDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Denver'}).format(R.todayMs);
+const weekTeam=id=>team(id).map(p=>{
+ if(p.i!='O')return p;
+ const date=R.returns?.[p.n];
+ const delta=(Date.parse(date)-Date.parse(leagueDate))/DAY;
+ if(!Number.isInteger(delta)||delta<0)return p;
+ return {...p,back:R.today+delta};
+});
+const weekValue=p=>p.i=='O'
+ ? `<span class="mut">Back ~${dayLbl(p.back)}</span>`
+ :fmt(p.v);
+const schedTable=(r,d)=>'<thead><tr><th>Player</th>'+d.map(x=>`<th>${dayLbl(x).split(' ')[0]}</th>`).join('')+'<th>Value or return</th></tr></thead><tbody>'+r.slice().sort((a,b)=>per(b)-per(a)).map(p=>`<tr><td><span class="nm">${esc(p.n)}</span>${pills(p)}</td>${d.map(x=>`<td>${chip(p,x)||'<span class="mut">–</span>'}</td>`).join('')}<td>${weekValue(p)}</td></tr>`).join('')+'</tbody>';
 const days=(el,res)=>{el.innerHTML=res.out.map(o=>`<div class="day ${o.open?'gap':''}"><small>${dayLbl(o.d)}</small><b>${Math.round(o.pts)}</b><span>${o.n} playing${o.open?' · '+o.open+' empty':''}</span></div>`).join('')};
-function renderWeek(){const d=WEEKS[0];if(!d.length)return;const me=sim(team(ME),d),op=OPP?sim(team(OPP),d):{tot:0,out:[]};days($('myDays'),me);days($('opDays'),op);
-$('myWeekT').innerHTML=schedTable(team(ME),d);$('opWeekT').innerHTML=OPP?schedTable(team(OPP),d):'';$('opSchH').textContent=OPP?TEAMS[OPP]+' schedule':'';
+function renderWeek(){const d=WEEKS[0];if(!d.length)return;const me=sim(weekTeam(ME),d),op=OPP?sim(weekTeam(OPP),d):{tot:0,out:[]};days($('myDays'),me);days($('opDays'),op);
+$('myWeekT').innerHTML=schedTable(weekTeam(ME),d);$('opWeekT').innerHTML=OPP?schedTable(weekTeam(OPP),d):'';$('opSchH').textContent=OPP?TEAMS[OPP]+' schedule':'';
 const a=PNOW(ME)+me.tot,b=PNOW(OPP)+op.tot;
 $('proj').textContent=FIN?`Last day of this matchup, games under way · next up: ${TEAMS[OPP]||'bye'} from ${dayLbl(d[0])}`:OPP?`Projected final ${Math.round(a)} – ${Math.round(b)} · ${d.length} game day${d.length==1?'':'s'} left`:'';
 if(FIN)$('weekP').textContent=`Today is the last day of your matchup with ${TEAMS[CUROPP]} and the games have started, so this shows next week's matchup, starting at 0–0 with 7 new pickups. Each game is adjusted for the opponent's defense.`;
@@ -525,9 +537,9 @@ function renderSpots(){$('spots').innerHTML='<div class="cols" style="grid-templ
 $('spots').querySelectorAll('input').forEach(c=>c.addEventListener('change',()=>{c.checked?spots.add(c.dataset.n):spots.delete(c.dataset.n);save();optimize()}))}
 $('sWeek').innerHTML=WEEKS.map((w,i)=>w.length?`<option value="${i}">${i==0?'This week':i==1?'Next week':'Week after'} · ${dayLbl(w[0])} – ${dayLbl(w[w.length-1])}</option>`:'').join('');
 function simW(ent,days){let tot=0;days.forEach(d=>{const c=ent.filter(e=>d>=e.from&&d<=e.to&&plays(e.p,d)).map(e=>({p:e.p,v:gameVal(e.p,d)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);tot+=lineup(c).tot});return tot}
-function plan(days,n,sp){const F=days[0],Lst=days[days.length-1];
+function plan(days,n,sp,roster=team(ME)){const F=days[0],Lst=days[days.length-1];
 const cand=freeA().filter(p=>!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,45);
-let ent=team(ME).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
+let ent=roster.map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
 for(let k=0;k<n;k++){let best=null;
  for(const e of ent){if(!e.cut||e.to<F)continue;
   for(const d of days){if(d<e.from||d>e.to)continue;
@@ -806,9 +818,9 @@ const erf=x=>{const t=1/(1+0.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.45315
 const Phi=x=>0.5*(1+erf(x/Math.SQRT2));
 let WINP=null;
 function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.innerHTML='';return}
- const me=sim(team(ME),d),op=sim(team(OPP),d);const sd=Math.sqrt(me.vr+op.vr)||1;const m0=PNOW(ME)+me.tot-PNOW(OPP)-op.tot;
+ const me=sim(weekTeam(ME),d),op=sim(weekTeam(OPP),d);const sd=Math.sqrt(me.vr+op.vr)||1;const m0=PNOW(ME)+me.tot-PNOW(OPP)-op.tot;
  const myLeft=Math.max(0,R.lim-ACQ),opAcq=FIN?0:(R.teams.find(t=>t[0]==OPP)||[])[5]||0,opLeft=Math.max(0,R.lim-opAcq);
- const mp=myLeft?plan(d,Math.min(myLeft,3),spots):{cur:me.tot,base:me.tot,moves:[]};
+ const mp=myLeft?plan(d,Math.min(myLeft,3),spots,weekTeam(ME)):{cur:me.tot,base:me.tot,moves:[]};
  /* win chance uses the same streaming assumptions for both teams (their two weakest healthy players, best free agents), so the two sides' odds always add up to 100% */
  const defSp=t=>new Set(team(t).filter(p=>p.i!='O').sort((a,b)=>a.v-b.v||a.n.localeCompare(b.n)).slice(0,2).map(p=>p.n));
  const opPlan=opLeft?planFor(OPP,d,Math.min(opLeft,3),defSp(OPP)):{cur:op.tot,base:op.tot,moves:[]};
@@ -820,7 +832,7 @@ function renderScout(){const el=$('scout'),d=WEEKS[0];if(!OPP||!d.length){el.inn
  ${opPlan.moves.length?`<p class="why" style="margin-top:0">Their likely adds: ${opPlan.moves.map(m=>esc(dayLbl(m.day)+': '+m.add.n)).join(', ')}. ${myLeft&&mGain>0?`Your plan on the Streaming tab adds about ${Math.round(mGain)}.`:''}</p>`:''}
  <div class="scroll"><table><thead><tr><th>Day</th><th>Yours playing</th><th>Theirs playing</th><th>You (running)</th><th>Them (running)</th><th>Margin</th></tr></thead><tbody>${rows}</tbody></table></div>`}
 function planFor(tid,days,n,sp){const F=days[0],Lst=days[days.length-1];const cand=freeA().filter(p=>!p.i&&days.some(d=>plays(p,d))).sort((a,b)=>b.v-a.v).slice(0,30);
- let ent=team(tid).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
+ let ent=weekTeam(tid).map(p=>({p,from:F,to:Lst,cut:sp.has(p.n)}));const base=simW(ent,days);let cur=base;const moves=[],used=new Set();
  for(let k=0;k<n;k++){let best=null;for(const e of ent){if(!e.cut||e.to<F)continue;for(const d of days){if(d<e.from||d>e.to)continue;for(const add of cand){if(used.has(add.n))continue;if(add.own==-1&&d<(add.wvDay??F+1))continue;const st=d;if(st>Lst)continue;const ne=ent.map(x=>x===e?{...x,to:d-1,cut:false}:x).concat({p:add,from:st,to:Lst,cut:true});const t=simW(ne,days);if(t-cur>1&&(!best||t>best.t))best={t,e,d,add,ne}}}}
  if(!best)break;ent=best.ne;used.add(best.add.n);moves.push({day:best.d,add:best.add,drop:best.e.p});cur=best.t}return{base,cur,moves}}
 
@@ -848,7 +860,7 @@ $('poMe').innerHTML='<thead><tr><th>Player</th>'+rounds.map(r=>`<th>${r.name} ga
  $('poFA').innerHTML=fa.length?fa.map(x=>`<div class="item"><div class="row2"><div><span class="nm">${esc(x.p.n)}</span>${pills(x.p)} <span class="mut">${esc(x.p.t)}</span><div class="why">${x.tot} playoff games · value ${fmt(x.p.v)}${x.p.i=='O'?' · '+esc(x.p.retWhy||'injured')+', back ~'+dayLbl(x.p.back):''}</div></div><b>${Math.round(x.pts)}</b></div></div>`).join('')+'<p class="note">Stash means pick up closer to the playoffs if you have a spare roster spot; injured players returning before March are the best stashes.</p>':'<p class="mut">No standout stashes.</p>'}
 
 /* kpis */
-function renderKpis(odds){const d=WEEKS[0];const me=d.length?sim(team(ME),d):{tot:0,out:[]},op=OPP&&d.length?sim(team(OPP),d):{tot:0};const m=PNOW(ME)+me.tot-(PNOW(OPP)+op.tot);const empty=me.out.reduce((s,o)=>s+o.open,0);
+function renderKpis(odds){const d=WEEKS[0];const me=d.length?sim(weekTeam(ME),d):{tot:0,out:[]},op=OPP&&d.length?sim(weekTeam(OPP),d):{tot:0};const m=PNOW(ME)+me.tot-(PNOW(OPP)+op.tot);const empty=me.out.reduce((s,o)=>s+o.open,0);
 $('kpis').innerHTML=[[OPP?'Win chance':'Bye week',OPP&&WINP!=null?Math.round(WINP*100)+'%':'–',OPP?'margin '+(m>=0?'+':'')+Math.round(m):'',WINP!=null&&WINP<0.5?'dn':'up'],['Playoff odds',odds==null?'…':odds+'%','top 4 of 7 make it',''],['Pickups left',Math.max(0,R.lim-ACQ)+'',`${ACQ} of ${R.lim} used this matchup`,''],['Empty lineup spots',empty+'','rest of this week',empty?'dn':'up']].map(([a,b,c,k])=>`<div class="kpi"><small>${a}</small><b class="${k}">${b}</b><span>${c}</span></div>`).join('')}
 
 /* power */
