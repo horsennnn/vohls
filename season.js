@@ -63,7 +63,7 @@ function seasonEngine({R,team,weekTeam,sim,firstOpen,WEEKS,REC,NOW,SC,FIN,ME,OPP
     const result={};
     for(const i of ids){
       const f=inputs[i];
-      result[i]={...f,title:0,final:0,playoff:0,seed:0,rank:1+ids.filter(j=>inputs[j].strength>f.strength).length};
+      result[i]={...f,title:0,final:0,playoff:0,seed:0,meanSeed:0,wins:0,rank:1+ids.filter(j=>inputs[j].strength>f.strength).length};
     }
     if(OPP){
       const a=inputs[ME].weekly,b=inputs[OPP].weekly;
@@ -80,6 +80,7 @@ function seasonEngine({R,team,weekTeam,sim,firstOpen,WEEKS,REC,NOW,SC,FIN,ME,OPP
         pf[a]+=x;pf[b]+=y;wins[x>y?a:b]++;
       }
       const order=ids.slice().sort((a,b)=>wins[b]-wins[a]||pf[b]-pf[a]);
+      order.forEach((i,j)=>{result[i].meanSeed+=(j+1)/N;result[i].wins+=wins[i]/N});
       result[order[0]].seed++;
       for(let j=0;j<4;j++)result[order[j]].playoff++;
       function winner(a,b,k){
@@ -100,7 +101,7 @@ function seasonEngine({R,team,weekTeam,sim,firstOpen,WEEKS,REC,NOW,SC,FIN,ME,OPP
     const pool=freeA().filter(p=>!p.i&&p.own===0&&!incoming.has(p.n)).sort((a,b)=>b.eff-a.eff);
     for(const [id,list] of Object.entries(changes)){
       const size=base[id].length;
-      const roster=list.map(p=>base[p.own]?.find(x=>x.n===p.n)??p);
+      const roster=list.map(p=>p.scenario?p:base[p.own]?.find(x=>x.n===p.n)??p);
       while(roster.length<size&&pool.length){
         const add=pool.shift();roster.push(add);notes.push([id,'fills an open slot with',add.n]);
       }
@@ -112,5 +113,6 @@ function seasonEngine({R,team,weekTeam,sim,firstOpen,WEEKS,REC,NOW,SC,FIN,ME,OPP
     }
     return {after:run(inputs),notes};
   }
-  return {baseline,compare,ids,playable,base};
+  return {baseline,compare,ids,playable,base,rounds};
 }
+if(typeof module!=="undefined")module.exports=seasonEngine

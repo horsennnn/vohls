@@ -215,12 +215,13 @@ def main():
             if key in prev:
                 out[key] = prev[key]
     try:
-        from history import collect
+        from history import collect, archive
         out['nbaRecords']=records
         collect(prev,out,allp,lambda h:j(BASE+'?view=mTransactions2',h,True,tries=1))
+        archive(prev,out,lambda day:j(BASE+'?view=mRoster&scoringPeriodId='+str(day),auth=True,tries=1))
     except Exception as error:
         print('History refresh unavailable',type(error).__name__)
-        for key in ('observations','transactions','results','playerNames','txAt'):
+        for key in ('observations','transactions','results','playerNames','txAt','daily','pastRosters'):
             if key in prev:out[key]=prev[key]
     try:
         from tracker import update
