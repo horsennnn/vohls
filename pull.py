@@ -203,9 +203,11 @@ def main():
            'teams': [[t['id'], t['name'], t['record']['overall']['wins'], t['record']['overall']['losses'], round(t['record']['overall']['pointsFor']), tx(t)] for t in lg['teams']],
            'weeks': {'map': mp, 'cur': (mp.get(str(cmp)) or [cmp])[0], 'monday': today - mid.weekday(),
                      'po': sorted({m['matchupPeriodId'] for m in lg['schedule'] if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'})},
-           'news': '\n'.join(nw), 'returns': returns, 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 'lim': 7,
+           'news': '\n'.join(nw), 'returns': returns, 'cur': cur, 'live': live, 'wv': {p['player']['fullName']: p.get('waiverProcessDate') for p in allp if p.get('status') == 'WAIVERS' and p.get('waiverProcessDate')}, 'mu': mu, 'acq': tx(meT), 
            'deadline': (lg['settings'].get('tradeSettings') or {}).get('deadlineDate') or 0,
            'rows': '\n'.join(rows), 'agesAt': ages_at, 'newsAt': news_at, 'def': '\n'.join(deff), 'sch': '\n'.join(sch), 'src': 'cloud', 'live_teams': sorted(x for x in live_teams if x), 'pre': pre}
+    from pickups import limits
+    out.update(limits(lg["settings"],cmp,prev))
     try:
         from depth import refresh
         refresh(prev, out, j)
