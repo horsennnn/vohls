@@ -173,5 +173,6 @@ def profiles(games,out):
             sd=round(st.pstdev(fp),2),role=pair(2),late=pair(13),mates=comparisons,
             absences=[sum(x>=2 for x in gaps),sum(gaps),max(gaps)],b2b=split(b2b),
             last=log[-1][0],minutes7=sum(g[1][0] for g in log if (days[-1]-dt.date.fromisoformat(g[0])).days<7),
+            history=[[g[0],g[1][1],g[1][0],g[1][2],g[1][4],g[1][9],g[1][10]] for g in log],
             series=[[g[0],g[1][1],g[1][0],g[1][2],g[1][13]] for g in log[-12:]])
     return result

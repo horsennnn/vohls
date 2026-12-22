@@ -155,9 +155,11 @@ def main():
                 gs.append((int(k), k + ('v' if h else '@') + ab[g['awayProTeamId'] if h else g['homeProTeamId']]))
         sch.append(ab[t['id']] + ':' + ','.join(x for _, x in sorted(gs)))
     deff = []
+    records = {}
     for c in stn['children']:
         for e in c['standings']['entries']:
             g = lambda k: next(x['value'] for x in e['stats'] if x['name'] == k)
+            records[e["team"]["abbreviation"]]=[int(g("wins")),int(g("losses"))]
             deff.append(f"{e['team']['abbreviation']}|{g('avgPointsAgainst'):.1f}|{int(g('wins') + g('losses'))}")
     cur = [[m.get('home', {}).get('teamId'), round(m.get('home', {}).get('totalPoints') or 0), m['away']['teamId'] if m.get('away') else 0,
             round((m.get('away') or {}).get('totalPoints') or 0)] for m in lg['schedule'] if m['matchupPeriodId'] == cmp]
@@ -212,6 +214,14 @@ def main():
         for key in ('depth', 'depthAt', 'boxCache', 'finals'):
             if key in prev:
                 out[key] = prev[key]
+    try:
+        from history import collect
+        out['nbaRecords']=records
+        collect(prev,out,allp,lambda h:j(BASE+'?view=mTransactions2',h,True,tries=1))
+    except Exception as error:
+        print('History refresh unavailable',type(error).__name__)
+        for key in ('observations','transactions','results','playerNames','txAt'):
+            if key in prev:out[key]=prev[key]
     try:
         from tracker import update
         update(prev,out)
