@@ -64,6 +64,8 @@ def run():
     root = Path(os.environ['RUNNER_TEMP'])
     cache = root/'vohls-current.json'
     previous = json.loads(cache.read_text()) if cache.exists() else {}
+    if os.getenv("MODEL_CHANGED") == "1":
+        previous["at"] = 0
     packet, publish = snapshot(previous)
     cache.write_text(json.dumps(packet,separators=(',',':')))
     return publish
