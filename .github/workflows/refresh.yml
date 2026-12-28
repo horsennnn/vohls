@@ -11,7 +11,8 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 62
+    # Keep a scheduled successor queued even through delayed cron ticks.
+    timeout-minutes: 185
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,7 +49,7 @@ jobs:
             git -C "$dest" commit -qm "Encrypted snapshot"
             git -C "$dest" push -q -f "$REMOTE" data
           }
-          end=$((SECONDS+3420)); last=""
+          end=$((SECONDS+10800)); last=""
           while :; do
             next=$((SECONDS+60))
             if python3 pull.py data.json; then
@@ -61,7 +62,7 @@ jobs:
             fi
             while :; do
               check=$((SECONDS+12))
-              if timeout 15s python3 cloud.py; then
+              if MODEL_CHANGED=${model_changed:-0} timeout 15s python3 cloud.py; then
                 node seal.cjs seed "$RUNNER_TEMP/vohls-current.json" "$RUNNER_TEMP/pulse.bin"
                 model_changed=1
               else
