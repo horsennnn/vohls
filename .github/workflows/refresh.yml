@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pull from ESPN every minute (read-only)
+      - name: Sync ESPN live changes and full projections (read-only)
         env:
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           SWID: ${{ secrets.SWID }}
@@ -35,24 +35,47 @@ jobs:
             # First migration from the legacy feed
             git show FETCH_HEAD:data.json > data.json
           fi
+          # Keep the full encrypted model stable between refreshes.
+          node seal.cjs seal data.json "$RUNNER_TEMP/model.bin"
           publish_snapshot() {
             dest=$(mktemp -d)
-            node seal.cjs seal data.json "$dest/league.bin"
+            cp "$RUNNER_TEMP/model.bin" "$dest/league.bin"
+            if [ -s "$RUNNER_TEMP/pulse.bin" ]; then
+              cp "$RUNNER_TEMP/pulse.bin" "$dest/pulse.bin"
+            fi
             git -C "$dest" init -q -b data
-            git -C "$dest" add league.bin
+            git -C "$dest" add -- .
             git -C "$dest" commit -qm "Encrypted snapshot"
             git -C "$dest" push -q -f "$REMOTE" data
           }
-          publish_snapshot
           end=$((SECONDS+3420)); last=""
           while :; do
+            next=$((SECONDS+60))
             if python3 pull.py data.json; then
               h=$(python3 -c "import json,hashlib;d=json.load(open('data.json'));[d.pop(k,None) for k in ('gen','agesAt','newsAt')];print(hashlib.sha256(json.dumps(d,sort_keys=True).encode()).hexdigest())")
               if [ "$h" != "$last" ]; then
-                publish_snapshot
+                node seal.cjs seal data.json "$RUNNER_TEMP/model.bin"
+                model_changed=1
                 last=$h
               fi
             fi
-            [ $((SECONDS+70)) -lt $end ] || break
-            sleep 55
+            while :; do
+              check=$((SECONDS+12))
+              if timeout 15s python3 cloud.py; then
+                node seal.cjs seed "$RUNNER_TEMP/vohls-current.json" "$RUNNER_TEMP/pulse.bin"
+                model_changed=1
+              else
+                result=$?
+                if [ "$result" != 1 ]; then check=$((SECONDS+30)); fi
+              fi
+              if [ "${model_changed:-0}" = 1 ]; then
+                publish_snapshot
+                model_changed=0
+              fi
+              [ "$SECONDS" -lt "$end" ] || break 2
+              if [ "$check" -gt "$next" ]; then check=$next; fi
+              if [ "$check" -gt "$SECONDS" ]; then sleep $((check-SECONDS)); fi
+              [ "$SECONDS" -lt "$next" ] || break
+            done
+            [ $((SECONDS+70)) -lt "$end" ] || break
           done
