@@ -66,6 +66,89 @@ def S(pl, s, sp, src):
     return None
 
 
+# Opportunistic public NBA tracking and a second historical season. The
+# authenticated ESPN league snapshot remains the primary data source.
+def scouting_refresh(prev, out, players, now_ms):
+    import math, unicodedata
+    from urllib.parse import urlencode
+    def norm(name):
+        return ''.join(c for c in unicodedata.normalize('NFKD', name.lower())
+                       if c.isalnum())
+    names = {norm(x['player']['fullName']): x['player']['fullName'] for x in players}
+    data = {k: dict(v) for k, v in (prev.get('scouting') or {}).items() if k in names.values()}
+    # First prefer ESPN's explicitly league-scored historical stat if provided.
+    for x in players:
+        pl = x['player']; old = S(pl, SEASON - 2, 0, 0)
+        if old:
+            gp = (old.get('stats') or {}).get('42') or 0; fp = old.get('appliedAverage')
+            if gp >= 20 and isinstance(fp, (int,float)) and math.isfinite(fp) and fp > 0:
+                data.setdefault(pl['fullName'], {})['prior2'] = dict(fp=round(fp,2),gp=gp,source='ESPN')
+    out['scouting'] = data
+    out['scoutingAt'] = prev.get('scoutingAt', 0)
+    if now_ms - out['scoutingAt'] < 6 * 3600_000:
+        return
+    out['scoutingAt'] = now_ms
+    basic = {k: '' for k in ('College','Conference','Country','DateFrom','DateTo','Division','DraftPick','DraftYear',
+             'GameScope','Height','Location','Outcome','PORound','PlayerExperience','PlayerPosition','SeasonSegment',
+             'StarterBench','TeamID','VsConference','VsDivision','Weight')}
+    basic.update(LeagueID='00', Month=0, OpponentTeamID=0, PerMode='PerGame', SeasonType='Regular Season')
+    def season(n): return f'{n-1}-{str(n)[-2:]}'
+    def table(kind, last):
+        params = dict(basic, LastNGames=last)
+        if kind == 'prior2':
+            params.update(Season=season(SEASON-2), MeasureType='Base', PaceAdjust='N',
+                PlusMinus='N', Rank='N', Period=0, GameSegment='', ShotClockRange='', TwoWay='')
+            endpoint = 'leaguedashplayerstats'
+        else:
+            params.update(Season=season(SEASON),PlayerOrTeam='Player',PtMeasureType=kind)
+            endpoint = 'leaguedashptstats'
+        req = urllib.request.Request('https://stats.nba.com/stats/'+endpoint+'?'+urlencode(params),
+            headers={'User-Agent':'Mozilla/5.0','Accept':'application/json','Referer':'https://www.nba.com/',
+                     'Origin':'https://www.nba.com'})
+        try:
+            with urllib.request.urlopen(req, timeout=7) as res:
+                payload=json.load(res)
+            tables=payload.get('resultSets') or payload.get('resultSet') or []
+            if isinstance(tables,dict): tables=[tables]
+            return [dict(zip(t['headers'],r)) for t in tables for r in t.get('rowSet',[])
+                    if 'PLAYER_NAME' in t.get('headers',[])]
+        except Exception:
+            return []
+    tasks=[(kind,last) for kind in ('Passing','Possessions','Rebounding') for last in (0,5)]
+    if any(not data.get(n,{}).get('prior2') for n in names.values()):
+        tasks.append(('prior2',0))
+    with cf.ThreadPoolExecutor(4) as pool:
+        results=list(pool.map(lambda x:table(*x),tasks))
+    fields={'Passing':{'POTENTIAL_AST':'potentialAssists'},'Possessions':{'TOUCHES':'touches','TIME_OF_POSS':'timeOfPossession'},
+            'Rebounding':{'REB_CHANCES':'reboundChances'}}
+    new={}
+    for (kind,last),rows in zip(tasks,results):
+        for row in rows:
+            name=names.get(norm(str(row.get('PLAYER_NAME',''))))
+            if not name: continue
+            if kind=='prior2':
+                if data.get(name,{}).get('prior2'): continue
+                keys=('PTS','FGM','FGA','FG3M','FTM','FTA','REB','AST','TOV','STL','BLK','GP')
+                if all(isinstance(row.get(k),(int,float)) and math.isfinite(row[k]) for k in keys) and row['GP']>=20:
+                    pts,fg,fga,three,ft,fta,reb,ast,to,stl,blk,gp=(row[k] for k in keys)
+                    fp=pts+2*fg-fga+three+ft-fta+reb+2*ast-2*to+4*(stl+blk)
+                    if fp>0: data.setdefault(name,{})['prior2']=dict(fp=round(fp,2),gp=gp,source='NBA box scores')
+                continue
+            target=new.setdefault(name,{}).setdefault('recent' if last else 'season',{})
+            for a,b in fields[kind].items():
+                v=row.get(a)
+                if isinstance(v,(int,float)) and math.isfinite(v) and v>=0: target[b]=round(v,2)
+            gp=row.get('GP',row.get('G'))
+            if isinstance(gp,(int,float)) and gp>0:target['gp']=min(gp,target.get('gp',gp))
+    # A partial fetch is fine for display; only matching season/recent metrics
+    # enter the projection. Never stamp a previously cached result as fresh.
+    for name,t in new.items():
+        if any(k!='gp' for group in t.values() for k in group):
+            t['at']=now_ms
+            data.setdefault(name,{})['tracking']=t
+    out['scouting']=data
+
+
 def main():
     out_path = sys.argv[1] if len(sys.argv) > 1 else 'data.json'
     # reuse slow-changing parts of the previous pull (ages every 12h, injury news every 10 min) so a pull takes a few seconds
@@ -225,6 +308,12 @@ def main():
     except Exception as error:
         print('History refresh unavailable',type(error).__name__)
         for key in ('observations','transactions','results','playerNames','txAt','daily','pastRosters','completed','nbaChanges','recovered'):
+            if key in prev:out[key]=prev[key]
+    try:
+        scouting_refresh(prev,out,allp,now_ms)
+    except Exception as error:
+        print('Optional scouting refresh unavailable',type(error).__name__)
+        for key in ('scouting','scoutingAt'):
             if key in prev:out[key]=prev[key]
     try:
         from tracker import update
